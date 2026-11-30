@@ -310,12 +310,104 @@ function parseJSONLoose(t) {
   return JSON.parse(s.slice(a, b + 1));
 }
 
-// লিংক থেকে সাদামাটা লেখা বের করা
+// ---------- SSRF সুরক্ষা: বাইরের (অ্যাডমিনের দেওয়া/ফিড-থেকে-আসা) লিংক আনার আগে ঠিকানা যাচাই ----------
+// ব্লক: localhost/.local/.internal, প্রাইভেট ও লুপব্যাক ও লিংক-লোকাল (169.254.x.x মেটাডেটা সহ) IP, অস্বাভাবিক পোর্ট, ইউজার/পাসওয়ার্ডসহ লিংক,
+// এবং প্রতিটি redirect-এর গন্তব্য (নিজে হাতে অনুসরণ, সর্বোচ্চ ৪ ধাপ)। অ্যাডমিনের লিংকে DNS-ও যাচাই হয় (ডোমেইন প্রাইভেট IP-তে গেলে ব্লক)।
+class UrlBlockedError extends Error { constructor(m) { super(m); this.blocked = true; } }
+const BLOCKED_HOST_RE = /(^|\.)(localhost|local|localdomain|internal|intranet|lan|home|corp|private|invalid|test|example)$/i;
+function ipv4Blocked(ip) {
+  const p = ip.split(".").map(Number);
+  if (p.length !== 4 || p.some((x) => !Number.isInteger(x) || x < 0 || x > 255)) return true;
+  const [a, b, c] = p;
+  return a === 0 || a === 10 || a === 127 || a >= 224 ||
+    (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) || (a === 192 && b === 0 && c <= 2) || (a === 198 && (b === 18 || b === 19)) ||
+    (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113);
+}
+// IPv6: শুধু গ্লোবাল ইউনিকাস্ট (2000::/3) অনুমোদিত; তা থেকেও ডকুমেন্টেশন (2001:db8), Teredo (2001:0::/32), 6to4 (2002::/16) বাদ। বাকি সব (::1, fe80, fc00/7, ::ffff:v4 ইত্যাদি) ব্লক
+function ipv6Blocked(h) {
+  const g = h.replace(/^\[|\]$/g, "").toLowerCase();
+  const parts = g.split(":");
+  const first = parseInt(parts[0] || "0", 16), second = parseInt(parts[1] || "0", 16);
+  if (!(first >= 0x2000 && first <= 0x3fff)) return true;
+  if (first === 0x2002 || (first === 0x2001 && (second === 0 || second === 0xdb8))) return true;
+  return false;
+}
+function assertSafeUrl(raw) {
+  let u;
+  try { u = new URL(String(raw).trim()); } catch (e) { throw new UrlBlockedError("লিংক সঠিক নয়"); }
+  const deny = (why) => { throw new UrlBlockedError(`এই লিংক নিরাপত্তার কারণে অনুমোদিত নয় (${why})`); };
+  if (u.protocol !== "http:" && u.protocol !== "https:") deny("শুধু http/https");
+  if (u.username || u.password) deny("ইউজার/পাসওয়ার্ডসহ লিংক");
+  if (u.port && !["80", "443", "8080", "8443"].includes(u.port)) deny("অস্বাভাবিক পোর্ট");
+  const host = u.hostname.replace(/\.$/, "").toLowerCase();
+  if (!host) deny("হোস্ট নেই");
+  if (host.startsWith("[")) { if (ipv6Blocked(host)) deny("প্রাইভেট/বিশেষ IPv6"); return u; }
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) { if (ipv4Blocked(host)) deny("প্রাইভেট/বিশেষ IP"); return u; } // দশমিক/হেক্স/অক্টাল রূপ URL পার্সারই ডটেড IP বানিয়ে দেয়
+  if (!host.includes(".") || BLOCKED_HOST_RE.test(host)) deny("অভ্যন্তরীণ হোস্টনেম");
+  return u;
+}
+async function dnsAddrs(host, type) {
+  const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${type}`, { headers: { accept: "application/dns-json" }, signal: AbortSignal.timeout(5000) });
+  if (!r.ok) throw new Error("DNS");
+  const j = await r.json();
+  const want = type === "A" ? 1 : 28;
+  return (j.Answer || []).filter((x) => x.type === want).map((x) => String(x.data));
+}
+// ডোমেইন সত্যিই পাবলিক IP-তে যায় কি না (ব্যর্থ হলে নিরাপদ দিকে: ব্লক)
+async function assertPublicDns(host) {
+  if (host.startsWith("[") || /^\d+\.\d+\.\d+\.\d+$/.test(host)) return;
+  let a = [], aaaa = [];
+  try { [a, aaaa] = await Promise.all([dnsAddrs(host, "A"), dnsAddrs(host, "AAAA")]); }
+  catch (e) { throw new UrlBlockedError("ঠিকানা (DNS) যাচাই করা যায়নি"); }
+  if (!a.length && !aaaa.length) throw new UrlBlockedError("ঠিকানাটি পাওয়া যায়নি");
+  if (a.some(ipv4Blocked) || aaaa.some((x) => ipv6Blocked(`[${x}]`))) throw new UrlBlockedError("এই লিংক নিরাপত্তার কারণে অনুমোদিত নয় (ডোমেইন প্রাইভেট IP-তে যায়)");
+}
+// redirect নিজে অনুসরণ: প্রতিটি ধাপের ঠিকানা আবার যাচাই
+async function safeFetch(raw, { dns = false, maxHops = 4 } = {}) {
+  let cur = raw;
+  const checked = new Set();
+  for (let hop = 0; hop <= maxHops; hop++) {
+    const url = assertSafeUrl(cur);
+    if (dns && !checked.has(url.hostname)) { await assertPublicDns(url.hostname.toLowerCase()); checked.add(url.hostname); }
+    const res = await fetch(url.href, { headers: { "user-agent": "Mozilla/5.0 ARNewsBot" }, redirect: "manual", signal: AbortSignal.timeout(8000) });
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const loc = res.headers.get("location");
+      try { if (res.body) await res.body.cancel(); } catch (e) { /* ignore */ }
+      if (!loc) throw new UrlBlockedError("redirect-এর গন্তব্য নেই");
+      cur = new URL(loc, url).href;
+      continue;
+    }
+    return { res, url: url.href };
+  }
+  throw new UrlBlockedError("অতিরিক্ত redirect");
+}
+// বডি সর্বোচ্চ max বাইট পর্যন্ত পড়া (বিশাল ফাইলে মেমরি/সময় নষ্ট ঠেকাতে)
+async function readLimited(res, max = 1500000) {
+  if (!res.body) return await res.text();
+  const reader = res.body.getReader();
+  const dec = new TextDecoder("utf-8", { fatal: false });
+  let out = "", got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    got += value.byteLength;
+    out += dec.decode(value, { stream: true });
+    if (got >= max) { try { await reader.cancel(); } catch (e) { /* ignore */ } break; }
+  }
+  return out;
+}
+const isTextual = (res) => { const ct = res.headers.get("content-type") || ""; return !ct || /text\/html|text\/plain|application\/xhtml\+xml/i.test(ct); };
+
+// লিংক থেকে সাদামাটা লেখা বের করা (অ্যাডমিনের দেওয়া লিংক — SSRF-সুরক্ষিত)
 async function textFromUrl(u) {
-  if (!/^https?:\/\//i.test(u)) throw new Error("লিংক সঠিক নয়");
-  const res = await fetch(u, { headers: { "user-agent": "Mozilla/5.0 ARNewsBot" }, redirect: "follow" });
+  let got;
+  try { got = await safeFetch(String(u).trim(), { dns: true }); }
+  catch (e) { if (e && e.blocked) throw e; throw new Error("লিংকটি খোলা যায়নি"); }
+  const res = got.res;
   if (!res.ok) throw new Error("লিংকটি খোলা যায়নি");
-  const html = await res.text();
+  if (!isTextual(res)) throw new Error("লিংকটি ওয়েব-পেজ নয় (শুধু টেক্সট/HTML পড়া যায়)");
+  const html = await readLimited(res);
   return html
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<style[\s\S]*?<\/style>/gi, " ")
@@ -324,6 +416,48 @@ async function textFromUrl(u) {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 12000);
+}
+
+// ---------- X (Twitter)-এর প্রকৃত গণনা (twitter-text v3 নিয়ম; সীমা ২৮০ ওজন) ----------
+// JS-এর .length ঠিক নয়। X যা করে: ১) NFC স্বাভাবিকীকরণ (বাংলা য় ড় ঢ় ভেঙে ২ কোড-পয়েন্ট হয়); ২) U+0000–10FF, 2000–200D, 2010–201F, 2032–2037 ওজন ১ (বাংলা সহ), বাকি সব ওজন ২ (CJK, "…" ইত্যাদি);
+// ৩) ইমোজি (ZWJ/স্কিন-টোন/পতাকা/কীক্যাপসহ) একটিই = ২; ৪) লিংক (https://… বা arnews.info ধরনের) যত লম্বাই হোক = ২৩।
+const X_LIMIT = 280;
+const X_URL = /(?:https?:\/\/[^\s<>"'‘’“”]+|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|org|net|info|edu|gov|io|co|me|tv|news|bd|uk|us|in|app|dev|xyz|online|site|live|ly|gl|be|to|fm|ai)(?![a-z0-9-])(?::\d+)?(?:\/[^\s<>"'‘’“”]*)?)/iy;
+const X_EMOJI = /(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*)/uy;
+function xCpWeight(cp) {
+  return cp <= 4351 || (cp >= 8192 && cp <= 8205) || (cp >= 8208 && cp <= 8223) || (cp >= 8242 && cp <= 8247) ? 1 : 2;
+}
+function xTokens(text) {
+  const t = String(text == null ? "" : text).normalize("NFC");
+  const out = [];
+  let i = 0;
+  while (i < t.length) {
+    if (i === 0 || !/[A-Za-z0-9_@#.\-\/]/.test(t[i - 1])) {
+      X_URL.lastIndex = i;
+      const m = X_URL.exec(t);
+      if (m) {
+        const s = m[0].replace(/[.,;:!?)\]}।"'’”]+$/, "");
+        if (s.length > 3) { out.push({ s, w: 23 }); i += s.length; continue; }
+      }
+    }
+    X_EMOJI.lastIndex = i;
+    const e = X_EMOJI.exec(t);
+    if (e && !(e[0].codePointAt(0) < 0x2000 && e[0].indexOf("\uFE0F") < 0 && !/^[\u{1F1E6}-\u{1F1FF}]/u.test(e[0]) && e[0].length === 1)) { out.push({ s: e[0], w: 2 }); i += e[0].length; continue; }
+    const cp = t.codePointAt(i);
+    const ch = String.fromCodePoint(cp);
+    out.push({ s: ch, w: xCpWeight(cp) });
+    i += ch.length;
+  }
+  return out;
+}
+const xWeight = (text) => xTokens(text).reduce((a, k) => a + k.w, 0);
+// সীমার মধ্যে ছাঁটা: লিংক/ইমোজি মাঝখানে ভাঙে না; শব্দের মাঝে কাটলে শেষ আধাশব্দ বাদ; শেষে "…" (ওজন ২)
+function xTrim(text, max = X_LIMIT) {
+  const toks = xTokens(text);
+  if (toks.reduce((a, k) => a + k.w, 0) <= max) return String(text);
+  let w = 0, s = "";
+  for (const k of toks) { if (w + k.w > max - 2) break; w += k.w; s += k.s; }
+  return s.replace(/\s+\S*$/, "").trimEnd() + "…";
 }
 
 // ---------- AI কল: আগে Gemini (সার্চ ছাড়া), ব্যর্থ হলে Cloudflare Workers AI ----------
@@ -399,27 +533,31 @@ async function aiJSON(env, prompt, opts = {}) {
 }
 
 // ---------- সূত্র সংগ্রহ (সার্চ ছাড়া): সংবাদ পেজের লেখা + শিরোনাম ----------
-async function pageText(u) {
+async function pageInfo(u) {
+  const none = { text: "", published: 0 };
   try {
-    const res = await fetch(u, {
-      headers: { "user-agent": "Mozilla/5.0 ARNewsBot" },
-      redirect: "follow",
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) return "";
+    const { res, url: finalUrl } = await safeFetch(u); // ফিডের লিংক অবিশ্বস্ত: ঠিকানা ও প্রতিটি redirect যাচাই
+    if (!res.ok || !isTextual(res)) return none;
     let host = "";
-    try { host = new URL(res.url).hostname; } catch (e) { /* ignore */ }
-    if (/(^|\.)google\.com$/.test(host)) return ""; // গুগল-নিউজের মাঝের পেজ — আসল লেখা নয়
-    const html = await res.text();
+    try { host = new URL(finalUrl).hostname; } catch (e) { /* ignore */ }
+    if (/(^|\.)google\.com$/.test(host)) return none; // গুগল-নিউজের মাঝের পেজ — আসল লেখা নয়
+    const html = await readLimited(res);
     const paras = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
       .map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim())
       .filter((t) => t.length > 40);
     const t = paras.join("\n").slice(0, 3500);
-    return t.length >= 300 ? t : "";
+    // প্রকাশের তারিখ: meta / JSON-LD / <time>
+    const dm = html.match(/<meta[^>]+(?:property|name)=["'](?:article:published_time|og:article:published_time|pubdate|publishdate|DC\.date\.issued)["'][^>]*content=["']([^"']+)["']/i)
+      || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']article:published_time["']/i)
+      || html.match(/"datePublished"\s*:\s*"([^"]+)"/i)
+      || html.match(/<time[^>]+datetime=["']([^"']+)["']/i);
+    const pt = dm ? Date.parse(dm[1]) : NaN;
+    return { text: t.length >= 300 ? t : "", published: isNaN(pt) || pt > Date.now() + 86400000 ? 0 : pt };
   } catch (e) {
-    return "";
+    return none;
   }
 }
+async function pageText(u) { return (await pageInfo(u)).text; }
 
 // ---------- Google News র‍্যাপার লিংক → আসল সংবাদের লিংক ----------
 // news.google.com/rss/articles/ID সরাসরি fetch করলে আসল পেজে যায় না। তাই আগে ID ডিকোড (বিনা খরচে), না হলে Google-এর batchexecute (২টি অনুরোধ) দিয়ে।
@@ -471,7 +609,81 @@ async function resolveGNews(u) {
   return gnewsOffline(id) || (await gnewsOnline(id));
 }
 
-// items: [{name, title, url}] → {headlines (নম্বরসহ), pages, outlets}
+// ---------- সূত্রের স্বাধীনতা — কোড দিয়ে যাচাই (AI-এর দেওয়া সংখ্যার ওপর নির্ভর নয়) ----------
+// ধাপ ১: একই সংবাদমাধ্যমের ভিন্ন নাম/লিংক (BBC News, BBC বাংলা, bbc.com) → একটি outlet
+const OUTLET_ALIAS = [
+  [/reuters|রয়টার্স/i, "reuters"], [/associated\s*press|apnews|\bap\s*news\b|অ্যাসোসিয়েটেড\s*প্রেস/i, "ap"],
+  [/\bafp\b|agence\s*france|এএফপি/i, "afp"], [/xinhua|সিনহুয়া/i, "xinhua"], [/anadolu|আনাদোলু/i, "anadolu"],
+  [/\bbss\b|বাসস|বাংলাদেশ\s*সংবাদ\s*সংস্থা/i, "bss"], [/\bunb\b|ইউএনবি/i, "unb"],
+  [/\bbbc\b|বিবিসি/i, "bbc"], [/aljazeera|al\s*jazeera|আল\s*জাজিরা/i, "aljazeera"], [/\bdw\b|dw\.com|ডয়চে\s*ভেলে|deutsche\s*welle/i, "dw"],
+  [/prothom\s*alo|প্রথম\s*আলো/i, "prothomalo"], [/ittefaq|ইত্তেফাক/i, "ittefaq"], [/jugantor|যুগান্তর/i, "jugantor"],
+  [/kaler\s*kantho|কালের\s*কণ্ঠ/i, "kalerkantho"], [/daily\s*star|ডেইলি\s*স্টার/i, "thedailystar"], [/dhaka\s*tribune|ঢাকা\s*ট্রিবিউন/i, "dhakatribune"],
+  [/samakal|সমকাল/i, "samakal"], [/bonik\s*barta|বণিক\s*বার্তা/i, "bonikbarta"], [/jagonews|jago\s*news|জাগো\s*নিউজ/i, "jagonews"],
+  [/bangladesh\s*pratidin|বাংলাদেশ\s*প্রতিদিন/i, "bdpratidin"], [/nayadiganta|নয়া\s*দিগন্ত/i, "nayadiganta"], [/inqilab|ইনকিলাব/i, "inqilab"],
+];
+function outletKey(it) {
+  let host = "";
+  try {
+    const h = new URL(it.url).hostname.replace(/^www\./, "");
+    if (!/(^|\.)(google|bing)\.com$/.test(h)) host = h; // র‍্যাপার লিংকের হোস্ট outlet নয়
+  } catch (e) { /* ignore */ }
+  const name = String(it.name || "");
+  for (const [re, k] of OUTLET_ALIAS) if (re.test(name) || (host && re.test(host))) return k;
+  if (host) {
+    const parts = host.split(".");
+    const sl = /^(co|com|org|net|gov|edu|ac)$/.test(parts[parts.length - 2] || "") ? 3 : 2;
+    return parts[Math.max(0, parts.length - sl)];
+  }
+  const n = name.toLowerCase()
+    .replace(/\b(news|bangla|bengali|english|online|24|international|world|tv|daily|the)\b/g, "")
+    .replace(/বাংলা|নিউজ|অনলাইন|ডেইলি|২৪|টিভি/g, "")
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
+  return n || name || String(it.url || "");
+}
+// ধাপ ২: সংবাদ সংস্থার (Reuters/AP/AFP…) কপি হলে মূল উৎস সেই সংস্থা — পেজের লেখায় ডেটলাইন/সূত্র-উল্লেখ দেখে ধরা হয়
+const WIRES = [
+  ["reuters", "reuters|রয়টার্স"], ["ap", "associated press|AP|অ্যাসোসিয়েটেড প্রেস|এসোসিয়েটেড প্রেস|এপি"],
+  ["afp", "AFP|এএফপি|agence france[- ]presse"], ["xinhua", "xinhua|সিনহুয়া"], ["anadolu", "anadolu|আনাদোলু"],
+  ["pti", "PTI|পিটিআই"], ["ani", "ANI|এএনআই"], ["ians", "IANS|আইএএনএস"], ["unb", "UNB|ইউএনবি"], ["bss", "BSS|বাসস"],
+].map(([k, alt]) => [k, new RegExp(
+  `\\(\\s*(?:${alt})\\s*\\)` +
+  `|(?<![\\p{L}\\p{M}])(?:${alt})\\s*[—–-]\\s` +
+  `|(?:সূত্র|সুত্র|source|via|courtesy)\\s*[:：]?\\s*(?:${alt})` +
+  `|(?<![\\p{L}\\p{M}])(?:${alt})(?:-?(?:এর|র))?\\s*(?:বরাতে|বরাত|প্রতিবেদনে|প্রতিবেদন|অনুযায়ী|জানায়|জানিয়েছে|জানিয়েছেন|reported|reports|said|says)` +
+  `|(?:according to|reported by)\\s+(?:${alt})`, "iu")]);
+function pageOrigin(ok, text) {
+  if (WIRES.some(([k]) => k === ok)) return ok; // নিজেই সংবাদ সংস্থা
+  const t = String(text || "").slice(0, 6000);
+  for (const [k, re] of WIRES) if (re.test(t)) return k;
+  return ok;
+}
+// ধাপ ৩: স্বাধীন "মূল উৎস" গণনা। শিরোনাম-মাত্র সূত্রের উৎস = তার outlet; পড়া পেজের উৎস = (সংস্থা হলে সংস্থা, নইলে outlet)
+function nrIndependence(all, pages) {
+  const byN = new Map(pages.map((p) => [p.n, p]));
+  const outlets = new Set();
+  const groups = new Map();
+  const originByN = {}; // সূত্র-নম্বর → মূল-উৎস (দাবির প্রমাণে "কে কার কপি" দেখাতে)
+  for (const it of all) {
+    const ok = outletKey(it);
+    outlets.add(ok);
+    const pg = byN.get(it.n);
+    const origin = pg ? pageOrigin(ok, pg.text) : ok;
+    originByN[it.n] = origin;
+    const g = groups.get(origin) || { origin, names: new Set(), read: false };
+    g.names.add(String(it.name || ok));
+    if (pg) g.read = true;
+    groups.set(origin, g);
+  }
+  const arr = [...groups.values()];
+  const shared = arr.filter((g) => g.names.size > 1).map((g) => `${[...g.names].slice(0, 4).join(", ")} — একই মূল উৎস (${g.origin}) ধরা হয়েছে`);
+  return {
+    outlets: outlets.size, origins: arr.length, readOrigins: arr.filter((g) => g.read).length, originByN,
+    groups: arr.slice(0, 10).map((g) => ({ origin: g.origin, names: [...g.names].slice(0, 4), read: g.read })),
+    sharedNote: shared.join(" | "),
+  };
+}
+
+// items: [{name, title, url}] → {headlines (নম্বরসহ), pages, outlets, independence}
 async function gatherEvidence(items, maxPages = 4) {
   // সরাসরি লিংক (Bing ইত্যাদি) আগে; Google News র‍্যাপার পরে
   const ordered = items.slice(0, 12).sort((a, b) => Number(isGNews(a.url)) - Number(isGNews(b.url)));
@@ -479,7 +691,7 @@ async function gatherEvidence(items, maxPages = 4) {
   const seen = new Set();
   const uniq = [];
   for (const it of all) {
-    const k = it.name || it.url;
+    const k = outletKey(it); // একই outlet-এর দুটি লিংক আলাদা সূত্র নয়
     if (seen.has(k)) continue;
     seen.add(k);
     uniq.push(it);
@@ -489,14 +701,16 @@ async function gatherEvidence(items, maxPages = 4) {
       uniq.slice(0, maxPages).map(async (it) => {
         if (isGNews(it.url)) {
           const real = await resolveGNews(it.url);
-          if (!real) return { ...it, text: "" };
+          if (!real) return { ...it, text: "", pagePublished: 0 };
           it.url = real; // শিরোনামের তালিকা ও সংরক্ষিত সূত্রেও আসল লিংক যাবে
         }
-        return { ...it, text: await pageText(it.url) };
+        const info = await pageInfo(it.url);
+        return { ...it, text: info.text, pagePublished: info.published };
       })
     )
   ).filter((p) => p.text);
-  return { headlines: all, pages, outlets: uniq.length };
+  const independence = nrIndependence(all, pages);
+  return { headlines: all, pages, outlets: independence.outlets, independence };
 }
 
 function evidenceBlock(ev, extraText = "") {
@@ -616,6 +830,46 @@ async function fb(env, method, path, body, query = "") {
   return res.json();
 }
 
+// ---------- Firebase অ্যাটমিক ট্রানজাকশন (REST: ETag + if-match) ----------
+// fn(বর্তমান মান) → নতুন মান, বা undefined (বাতিল)। মাঝখানে অন্য কেউ বদলালে Firebase ৪১২ দেয়, আমরা নতুন মান পড়ে আবার চেষ্টা করি।
+async function fbTxn(env, path, fn, tries = 6) {
+  const tok = await fbToken(env);
+  const u = `${DB}/${path}.json?access_token=${tok}`;
+  for (let i = 0; i < tries; i++) {
+    const g = await fetch(u, { headers: { "X-Firebase-ETag": "true" } });
+    if (!g.ok) throw new Error(`Firebase GET ${path} ${g.status}`);
+    const etag = g.headers.get("etag");
+    if (!etag) throw new Error(`Firebase ETag পাওয়া যায়নি (${path})`);
+    const cur = await g.json();
+    const next = fn(cur);
+    if (next === undefined) return { committed: false, value: cur };
+    const p = await fetch(u, { method: "PUT", headers: { "content-type": "application/json", "if-match": etag }, body: JSON.stringify(next) });
+    if (p.ok) return { committed: true, value: next };
+    if (p.status !== 412) throw new Error(`Firebase PUT ${path} ${p.status}`);
+  }
+  throw new Error(`Firebase ট্রানজাকশন ব্যর্থ (${path}) — বারবার সংঘর্ষ`);
+}
+
+// ---------- মালিকানাসহ লক (মেয়াদ-সীমাযুক্ত) ----------
+// লকের মান: { owner, at, exp }। মেয়াদ ফুরালে অন্য রান নিতে পারে; মালিক কাজ চলার সময় lockRenew দিয়ে মেয়াদ বাড়ায়।
+const NR_LOCK = "newsroomState/lock";
+const LOCK_TTL = 12 * 60000; // এক চেষ্টার (সর্বোচ্চ ~৮ মিনিট AI) চেয়ে বেশি; ক্র্যাশ করলে অন্তত এ সময় পর লক নিজে ছাড়ে
+const newOwner = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+async function lockAcquire(env, path, owner, ttl = LOCK_TTL) {
+  const now = Date.now();
+  const r = await fbTxn(env, path, (c) => (c && Number(c.exp) > now ? undefined : { owner, at: now, exp: now + ttl }));
+  return r.committed;
+}
+// আমার লক এখনো আমারই থাকলে মেয়াদ বাড়ায়; অন্য কেউ নিয়ে নিলে false (তখন কাজ থামাতে হবে)
+async function lockRenew(env, path, owner, ttl = LOCK_TTL) {
+  const now = Date.now();
+  const r = await fbTxn(env, path, (c) => (c && c.owner === owner ? { ...c, exp: now + ttl } : undefined));
+  return r.committed;
+}
+async function lockRelease(env, path, owner) {
+  try { await fbTxn(env, path, (c) => (c && c.owner === owner ? null : undefined)); } catch (e) { /* মেয়াদ ফুরালে নিজেই ছাড়বে */ }
+}
+
 const unxml = (s) =>
   s
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
@@ -638,9 +892,72 @@ function parseFeed(xml) {
     const title = pick(b, "title").replace(/\s+-\s+[^-]{2,40}$/, "").trim(); // গুগল নিউজের শেষের " - সাইটের নাম" বাদ
     const link = pick(b, "link");
     const t = Date.parse(pick(b, "pubDate"));
-    if (title && link) items.push({ title, link, outlet: pick(b, "source"), time: isNaN(t) ? Date.now() : t });
+    if (title && link) items.push({ title, link, outlet: pick(b, "source"), time: isNaN(t) ? 0 : t });
   }
   return items.sort((a, b) => b.time - a.time).slice(0, 15);
+}
+
+// ---------- দাবি-ভিত্তিক প্রমাণ (AI-এর স্কোর নয়, কোডে মেলানো) ----------
+const isoDate = (ms) => (ms > 0 ? new Date(ms).toISOString().slice(0, 10) : "");
+const normQ = (t) => enDigits(String(t || "")).toLowerCase().replace(/[“”"'‘’`´]/g, "").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+// AI-র দেওয়া উদ্ধৃতি সত্যিই সূত্রের লেখায় আছে কি না: হুবহু (বিরামচিহ্ন বাদে), নয়তো ৩-শব্দের গুচ্ছের ৯০% মিললে
+function quoteFound(quote, hay) {
+  const q = normQ(quote), h = normQ(hay);
+  const w = q.split(" ").filter(Boolean);
+  if (w.length < 4 || q.length < 15) return false; // খুব ছোট উদ্ধৃতি প্রমাণ নয়
+  if (h.includes(q)) return true;
+  let hit = 0, tot = 0;
+  for (let i = 0; i + 3 <= w.length; i++) { tot++; if (h.includes(w.slice(i, i + 3).join(" "))) hit++; }
+  return tot > 0 && hit / tot >= 0.9;
+}
+// rawClaims: AI-র দেওয়া দাবি; evd: সূত্র-প্রমাণ → { claims (কোডে-যাচাই করা), coreEvent-নিরপেক্ষ grounding }
+function groundClaims(rawClaims, evd, eventDate) {
+  const byN = {}, pageByN = {};
+  for (const h of evd.headlines) byN[h.n] = h;
+  for (const p of evd.pages) pageByN[p.n] = p;
+  const originOf = (evd.independence && evd.independence.originByN) || {};
+  const refNames = (a) => [...new Set((Array.isArray(a) ? a : []).map((x) => parseInt(String(x).replace(/[^\d]/g, ""), 10)).filter((n) => byN[n]).map((n) => byN[n].name || byN[n].url))];
+  const claims = (Array.isArray(rawClaims) ? rawClaims : []).slice(0, 8).map((c) => {
+    const support = (Array.isArray(c.support) ? c.support : []).slice(0, 4).map((sp) => {
+      const n = parseInt(String(sp && sp.n).replace(/[^\d]/g, ""), 10);
+      const h = byN[n];
+      if (!h) return null;
+      const pg = pageByN[n];
+      const quote = String((sp && sp.quote) || "").trim().slice(0, 300);
+      return { n, name: h.name || "", url: h.url, published: isoDate((pg && pg.pagePublished) || h.published || 0), origin: originOf[n] || "", read: !!pg, quote, found: quoteFound(quote, pg ? pg.text : h.title) };
+    }).filter(Boolean);
+    const foundS = support.filter((x) => x.found);
+    const foundOrigins = new Set(foundS.map((x) => x.origin || x.name)).size;
+    const foundRead = new Set(foundS.filter((x) => x.read).map((x) => x.origin || x.name)).size;
+    const aiStatus = normStatus(c.status);
+    let status = aiStatus;
+    // AI যা-ই বলুক: পুরো লেখায় উদ্ধৃতি না মিললে "যাচাইকৃত" নয়
+    if (status === "verified" && foundRead < 1) status = foundOrigins >= 1 ? "partially_verified" : "unverified";
+    else if (status === "partially_verified" && foundOrigins < 1) status = "unverified";
+    return {
+      claim: String(c.claim || ""), core: c.core === true, status, aiStatus, downgraded: status !== aiStatus,
+      evidence: String(c.evidence || ""), support, foundOrigins, foundRead,
+      supportedBy: [...new Set(foundS.map((x) => x.name || x.url))],
+      links: foundS.slice(0, 4).map((x) => ({ name: x.name, title: byN[x.n].title, url: x.url })),
+      contradictedBy: refNames(c.contradictedBy),
+    };
+  });
+  if (claims.length && !claims.some((c) => c.core)) claims[0].core = true; // AI চিহ্নিত না করলে প্রথমটিই মূল
+  const core = claims.filter((c) => c.core);
+  const coreGrounded = core.length > 0 && core.every((c) => c.foundRead >= 1);
+  const dates = core.flatMap((c) => c.support.filter((x) => x.found && x.published).map((x) => Date.parse(x.published))).filter((t) => t > 0);
+  const newest = dates.length ? Math.max(...dates) : 0;
+  const notes = [];
+  if (eventDate) {
+    const ev = Date.parse(eventDate);
+    if (ev > 0 && dates.length && Math.max(...dates) < ev - DAY) notes.push("সমর্থক সূত্রগুলোর প্রকাশের তারিখ ঘটনার তারিখের আগে — মিলিয়ে দেখুন");
+  }
+  const downN = claims.filter((c) => c.downgraded && c.aiStatus === "verified").length;
+  if (downN) notes.push(`AI ${downN}টি দাবিকে "যাচাইকৃত" বললেও সূত্রের লেখায় তার উদ্ধৃতি মেলেনি — অবস্থা নামানো হয়েছে`);
+  return {
+    claims,
+    grounding: { coreCount: core.length, coreGrounded, staleSources: newest > 0 && Date.now() - newest > 14 * DAY, newestSource: isoDate(newest), downgraded: claims.filter((c) => c.downgraded).length, notes },
+  };
 }
 
 const V_STATUS = ["verified", "partially_verified", "unverified", "false_misleading"];
@@ -650,6 +967,7 @@ const makeSlug = (s, id) =>
   (String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "news") + "-" + id.slice(-5);
 
 // লেখার মতো যথেষ্ট প্রমাণ আছে কি না
+// independentSources এখন কোডে গোনা স্বাধীন মূল-উৎস (একই outlet/সংবাদ-সংস্থার কপি একটি); enough-এ আলাদা মূল-উৎসের পুরো লেখা পড়ার শর্ত আছে
 const hasEnoughEvidence = (v) =>
   v.enough && (v.verdict === "verified" || v.verdict === "partially_verified") && (v.primarySource || v.independentSources >= 2);
 
@@ -658,6 +976,8 @@ const reviewReason = (v) =>
     ? "সম্ভাব্য ভুল বা বিভ্রান্তিকর খবর — সাবধানে দেখুন"
     : v.conflicts.length
     ? "সূত্রগুলোর মধ্যে পরস্পরবিরোধী তথ্য আছে"
+    : v.aiVerdict && v.aiVerdict !== v.verdict
+    ? "AI যাচাইকৃত/আংশিক বললেও মূল দাবির উদ্ধৃতি সূত্রের লেখায় মেলেনি — প্রমাণ অপর্যাপ্ত, লেখা রাখা হয়নি"
     : "যাচাইয়ের প্রমাণ অপর্যাপ্ত — লেখা তৈরি করা হয়নি";
 
 // ============================================================
@@ -696,7 +1016,7 @@ async function researchReport(env, topic, categories, preferred, signal, evd, ex
     `- একই মূল সূত্র/সংবাদ সংস্থা থেকে নেওয়া একাধিক খবরকে একটি উৎস গণনা করো (স্বাধীন নয়)।\n` +
     `- কোনো উৎস বিরোধিতা করলে conflicts-এ লেখো। যা নিশ্চিত নয় তা uncertainties-এ লেখো।\n` +
     `- primarySource সবসময় false। enough: true শুধু তখনই, যখন লেখার মতো যথেষ্ট প্রমাণ আছে।\n` +
-    `- claims সর্বোচ্চ ৮টি। supportedBy ও contradictedBy-তে শুধু সূত্রের নম্বর দাও (যেমন [1,3]) — যে নম্বরগুলো উপরের [ ] ভেতরে আছে।\n` +
+    `- claims সর্বোচ্চ ৮টি; মূল ঘটনার ১-৩টি দাবিতে core:true দাও। প্রতিটি দাবির support-এ { "n": সূত্রের নম্বর (উপরের [ ]-এর ভেতরের), "quote": ওই সূত্রের লেখা/শিরোনাম থেকে হুবহু কপি করা ৮-২৫ শব্দের অংশ } দাও — অনুবাদ বা সারাংশ নয়, সূত্রের নিজের ভাষায়। হুবহু উদ্ধৃতি দিতে না পারলে দাবিটি verified বলবে না। কোড এই উদ্ধৃতি সূত্রের লেখার সাথে মিলিয়ে দেখবে; না মিললে দাবির অবস্থা নামিয়ে দেওয়া হবে। contradictedBy-তে শুধু বিরোধী সূত্রের নম্বর দাও। coreEvent-এ মূল ঘটনা (কী, কে, কোথায়, কবে) সংক্ষেপে দাও।\n` +
     `- report.summary ৩-৪ বাক্য; keyFindings ৩-৮টি যাচাই-করা পয়েন্ট; background সংক্ষিপ্ত প্রেক্ষাপট; unclear = যা এখনো স্পষ্ট নয়।\n` +
     `- titleOptions: ৩-৫টি পেশাদার শিরোনাম (প্রতিটি ১২০ অক্ষরের মধ্যে, তথ্যভিত্তিক, ক্লিকবেইট নয়); why-তে এক বাক্যে কেন ভালো। title হবে এদের মধ্যে সেরাটি।\n\n` +
     `সংবাদ লেখার নিয়ম (content — enough সত্য হলে; মিথ্যা হলে content "" রাখো):\n` +
@@ -711,24 +1031,21 @@ async function researchReport(env, topic, categories, preferred, signal, evd, ex
     `- imagePrompt ইংরেজিতে, প্রতীকী দৃশ্য; ছবিতে লেখা বা বাস্তব ব্যক্তির মুখ নয়। ${socialRule}। ${noSrcRule}${intlRule}\n\n` +
     `শুধু এই JSON দাও (বাংলায়; JSON-এর বাইরে কিছু নয়):\n` +
     `{"isOld":false,"eventDate":"","verdict":"verified|partially_verified|unverified|false_misleading","enough":false,"primarySource":false,"independentSources":0,` +
-    `"claims":[{"claim":"","status":"verified|partially_verified|unverified|false_misleading","evidence":"","supportedBy":[1],"contradictedBy":[]}],` +
+    `"coreEvent":{"what":"","who":"","where":"","when":""},` +
+    `"claims":[{"claim":"","core":false,"status":"verified|partially_verified|unverified|false_misleading","evidence":"","support":[{"n":1,"quote":""}],"contradictedBy":[]}],` +
     `"conflicts":[""],"uncertainties":[""],"sharedOriginNote":"",` +
     `"report":{"summary":"","keyFindings":[""],"background":"","unclear":[""]},` +
     `"titleOptions":[{"title":"","why":""}],` +
     `"title":"","summary":"","content":"","category":"","seoTitle":"","metaDescription":"","keywords":[""],"slug":"","imagePrompt":"","socialPost":""}`;
 
   const readN = new Set(evd.pages.map((p) => p.n));
-  const byN = {};
-  for (const h of evd.headlines) byN[h.n] = h;
+  const pubN = {};
+  for (const p of evd.pages) pubN[p.n] = p.pagePublished || 0;
+  const oN = (evd.independence && evd.independence.originByN) || {};
+  // প্রতিটি সূত্রের পরিচয়: নম্বর, প্রকাশের তারিখ, পড়া হয়েছে কি না, মূল-উৎস (কে কার কপি)
   const sources = evd.headlines
-    .map((x) => ({ name: x.name || "", title: `${x.name || ""}: ${x.title}`, url: x.url, read: readN.has(x.n) }))
+    .map((x) => ({ n: x.n, name: x.name || "", title: `${x.name || ""}: ${x.title}`, url: x.url, read: readN.has(x.n), published: isoDate(pubN[x.n] || x.published || 0), origin: oN[x.n] || "" }))
     .slice(0, 12);
-
-  // সূত্র-নম্বর → নাম ও লিংক (যাচাইয়ের লিংক)
-  const refNums = (a) =>
-    [...new Set((Array.isArray(a) ? a : []).map((x) => parseInt(String(x).replace(/[^\d]/g, ""), 10)).filter((n) => byN[n]))];
-  const refNames = (a) => refNums(a).map((n) => byN[n].name || byN[n].url);
-  const refLinks = (a) => refNums(a).map((n) => ({ name: byN[n].name || "", title: byN[n].title, url: byN[n].url }));
 
   let r;
   try {
@@ -738,27 +1055,37 @@ async function researchReport(env, topic, categories, preferred, signal, evd, ex
     r = { uncertainties: ["AI-এর উত্তর পড়া যায়নি, আবার চেষ্টা করুন"] };
   }
   const rep = r.report || {};
+  const eventDate = /^\d{4}-\d{2}-\d{2}$/.test(String(r.eventDate || "").trim()) ? String(r.eventDate).trim() : "";
+  const { claims, grounding } = groundClaims(r.claims, evd, eventDate);
+  // AI-র রায় কোড-যাচাইয়ের ঊর্ধ্বে নয়: মূল দাবি সূত্রের লেখায় না মিললে "verified" থাকে না
+  let verdict = normStatus(r.verdict);
+  const anyCore = claims.some((c) => c.core && c.foundOrigins >= 1);
+  if (verdict === "verified" && !grounding.coreGrounded) verdict = anyCore ? "partially_verified" : "unverified";
+  else if (verdict === "partially_verified" && !anyCore) verdict = "unverified";
+  const ce = r.coreEvent || {};
   return {
-    verdict: normStatus(r.verdict),
+    verdict,
+    aiVerdict: normStatus(r.verdict),
+    coreEvent: { what: String(ce.what || "").slice(0, 200), who: String(ce.who || "").slice(0, 160), where: String(ce.where || "").slice(0, 120), when: String(ce.when || eventDate || "").slice(0, 40) },
+    grounding,
     enough: r.enough === true && (
-      evd.pages.length >= 2 ||
+      ((evd.independence && evd.independence.readOrigins) || 0) >= 2 || // দুটি আলাদা মূল-উৎসের পুরো লেখা পড়া (একই সংস্থার দুই কপি নয়)
       String(extraText || "").length >= 400 ||
       // নিউজরুমে trustedOne চালু থাকলে বড়/নির্ভরযোগ্য মাধ্যমের ১টি পুরো পেজই যথেষ্ট (outlet-নাম/লিংক দিয়ে মেলানো, শিরোনামের লেখা দিয়ে নয়)
       (aiOpts.trustedOne === true && evd.pages.some((pg) => nrIsTrusted(pg)))
     ),
     primarySource: false,
-    independentSources: Math.min(evd.outlets || 0, Number(r.independentSources) || 0) || (String(extraText || "").length >= 400 ? 1 : 0),
-    claims: (Array.isArray(r.claims) ? r.claims : []).slice(0, 8).map((c) => ({
-      claim: String(c.claim || ""),
-      status: normStatus(c.status),
-      evidence: String(c.evidence || ""),
-      supportedBy: refNames(c.supportedBy),
-      contradictedBy: refNames(c.contradictedBy),
-      links: refLinks(c.supportedBy).slice(0, 4),
-    })),
+    // কোডে গোনা স্বাধীন মূল-উৎস; AI শুধু কমাতে পারে (বাড়াতে নয়)
+    independentSources: (() => {
+      const code = (evd.independence && evd.independence.origins) || 0;
+      const ai = Number(r.independentSources) || 0;
+      return ai > 0 ? Math.min(code, ai) : code;
+    })(),
+    independence: evd.independence || null,
+    claims,
     conflicts: strArr(r.conflicts),
     uncertainties: strArr(r.uncertainties),
-    sharedOriginNote: String(r.sharedOriginNote || ""),
+    sharedOriginNote: [evd.independence && evd.independence.sharedNote, String(r.sharedOriginNote || "")].filter(Boolean).join(" | "),
     report: {
       summary: String(rep.summary || "").trim().slice(0, 900),
       keyFindings: strArr(rep.keyFindings),
@@ -820,14 +1147,53 @@ async function findNews(topic) {
       seen.add(url);
       let name = it.outlet || "";
       if (!name) { try { name = new URL(url).hostname.replace(/^www\./, ""); } catch (err) { /* খালি */ } }
-      out.push({ name, title: it.title, url });
+      out.push({ name, title: it.title, url, published: it.time || 0 });
     }
     if (out.length >= 8) break;
   }
   return out;
 }
 
+// ---------- দৈনিক রিপোর্ট-কোটা: অ্যাটমিক রিজার্ভেশন ----------
+// আগে "সীমা দেখা" (সাধারণ GET) আর "গণনা বাড়ানো" (কয়েক মিনিট পরে, AI-র কাজ শেষে) আলাদা ছিল — একসাথে দুই অনুরোধ এলে দুটোই পাস করে সীমা পেরোতে পারত।
+// এখন কাজ শুরুর আগেই একটি ট্রানজাকশনে "চলমান" স্লট (মেয়াদসহ, অনন্য owner-আইডি) নেওয়া হয়; সফল হলে সেটাই গণনায় রূপান্তর, ব্যর্থ হলে ছেড়ে দেওয়া হয়; ক্র্যাশ করলে মেয়াদ ফুরালে নিজে মুক্ত।
+async function reportReserve(env, date, cap, owner, ttl) {
+  const now = Date.now();
+  const r = await fbTxn(env, "reportState", (c) => {
+    const cur = c && c.date === date ? c : { date, count: 0 };
+    const pend = {};
+    for (const [k, exp] of Object.entries(cur.pending || {})) if (Number(exp) > now) pend[k] = Number(exp); // মেয়াদ-ফুরানো বাদ
+    if (Number(cur.count || 0) + Object.keys(pend).length >= cap) return undefined; // সীমা পূর্ণ (চলমানসহ)
+    pend[owner] = now + ttl;
+    return { date, count: Number(cur.count || 0), pending: pend };
+  });
+  return r.committed;
+}
+async function reportSettle(env, date, owner, success) {
+  await fbTxn(env, "reportState", (c) => {
+    if (!c || c.date !== date) return undefined; // দিন বদলে গেছে — নতুন দিনের গণনায় হাত দিই না
+    const pend = { ...(c.pending || {}) };
+    delete pend[owner];
+    return { date, count: Number(c.count || 0) + (success ? 1 : 0), pending: pend };
+  });
+}
+
 async function createReport(env, topic, input) {
+  const key = "r" + (await sha1(normTopic(topic)));
+  const lockPath = `newsroomState/reportLocks/${key}`;
+  const owner = newOwner();
+  const ttl = (Number(env.REPORT_TIMEOUT_MIN || 10) + 2) * 60000;
+  if (!(await lockAcquire(env, lockPath, owner, ttl))) {
+    throw new Error("এই বিষয়ে রিপোর্ট এখনই তৈরি হচ্ছে — কিছুক্ষণ পর আবার চাপলে তৈরি রিপোর্টটি খুলবে");
+  }
+  try {
+    return await createReportCore(env, topic, input);
+  } finally {
+    await lockRelease(env, lockPath, owner);
+  }
+}
+
+async function createReportCore(env, topic, input) {
   const categories = env.CATEGORIES
     ? String(env.CATEGORIES).split(",").map((s) => s.trim()).filter(Boolean)
     : DEFAULT_CATEGORIES;
@@ -843,20 +1209,20 @@ async function createReport(env, topic, input) {
     }
   }
 
-  // ২) দৈনিক সীমা
+  // ২) দৈনিক সীমা — অ্যাটমিকভাবে স্লট রিজার্ভ (দেখা ও বাড়ানো একই ট্রানজাকশনে)
   const today = dhakaDate();
-  const rs = (await fb(env, "GET", "reportState")) || {};
-  const used = rs.date === today ? Number(rs.count || 0) : 0;
   const cap = Number(env.REPORT_LIMIT || 30);
-  if (used >= cap) throw new Error(`আজকের রিপোর্টের সীমা (${cap}টি) শেষ — কাল আবার চেষ্টা করুন`);
-
-  // ৩) একবারই Gemini, সর্বোচ্চ REPORT_TIMEOUT_MIN মিনিট
   const mins = Number(env.REPORT_TIMEOUT_MIN || 10);
+  const quotaOwner = newOwner();
+  if (!(await reportReserve(env, today, cap, quotaOwner, (mins + 2) * 60000))) throw new Error(`আজকের রিপোর্টের সীমা (${cap}টি) শেষ — কাল আবার চেষ্টা করুন`);
+  let saved = false;
+  try {
+  // ৩) একবারই Gemini, সর্বোচ্চ REPORT_TIMEOUT_MIN মিনিট
 
   // সূত্র: গুগল-নিউজে বিষয়টি খুঁজে পাওয়া সংবাদ + অ্যাডমিনের পেস্ট করা লেখা/লিংক
   let extraText = String(input.text || "").trim().slice(0, 9000);
   if (input.url) {
-    try { extraText += "\n" + (await textFromUrl(String(input.url).trim())); } catch (e) { /* লিংক না খুললে বাদ */ }
+    try { extraText += "\n" + (await textFromUrl(String(input.url).trim())); } catch (e) { if (e && e.blocked) throw e; /* অন্য কারণে লিংক না খুললে বাদ */ }
   }
   extraText = extraText.trim().slice(0, 12000);
   const found = await findNews(topic);
@@ -882,12 +1248,15 @@ async function createReport(env, topic, input) {
     topic,
     sources: v.sources,
     needSources: 2,
+    independence: v.independence || null,
+    coreEvent: v.coreEvent || null,
+    grounding: v.grounding || null,
     claims: v.claims,
     verificationStatus: v.verdict,
     independentSources: v.independentSources,
     primarySource: v.primarySource,
     uncertainties: v.uncertainties,
-    warnings: [...v.conflicts, ...(v.sharedOriginNote ? [v.sharedOriginNote] : [])],
+    warnings: [...v.conflicts, ...(v.sharedOriginNote ? [v.sharedOriginNote] : []), ...((v.grounding && v.grounding.notes) || [])],
     report: v.report,
     titleOptions: v.titleOptions,
     imagePrompt: v.imagePrompt,
@@ -918,8 +1287,12 @@ async function createReport(env, topic, input) {
       };
   await fb(env, "PUT", `drafts/${id}`, doc);
   await fb(env, "PUT", `reportCache/${key}`, { draftId: id, at: Date.now() });
-  await fb(env, "PUT", "reportState", { date: today, count: used + 1 });
+  saved = true; // নিচের finally-তে রিজার্ভেশন গণনায় রূপ নেয়
   return { draftId: id, cached: false, verdict: v.verdict, enough: !!enough, titleOptions: v.titleOptions.length };
+  } finally {
+    // সফল হলে গণনা +১, ব্যর্থ হলে স্লট ছেড়ে দেওয়া। এটি ব্যর্থ হলে মেয়াদ ফুরালে রিজার্ভেশন নিজেই মুক্ত হয়
+    await reportSettle(env, today, quotaOwner, saved).catch((e) => console.log("reportSettle:", e && e.message));
+  }
 }
 
 // ---------- CORS: অ্যাডমিন প্যানেল আলাদা ঠিকানায় (GitHub Pages) থাকলে সেখান থেকে API ডাকার অনুমতি ----------
@@ -1031,7 +1404,7 @@ async function handleAI(request, env, url) {
           `শিরোনাম: ${xTitle}\n${xBody}\n\nশুধু JSON: {"xPost":""}`,
           { temperature: 0.3, prefer: env.AI && env.AI_MODEL ? "workers" : "gemini" });
         let x = String(r.xPost || "").replace(/\r/g, "").split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 5).join("\n");
-        if (x.length > 280) x = x.slice(0, 279).replace(/\s+\S*$/, "") + "…";
+        x = xTrim(x, X_LIMIT); // X-এর আসল গণনায় (লিংক ২৩, ইমোজি ২, NFC) ২৮০-এর মধ্যে
         if (!x) return jsonRes({ error: "AI পোস্ট লিখতে পারেনি, আবার চেষ্টা করুন" }, 500);
         return jsonRes({ xPost: x });
       } catch (e) {
@@ -1173,6 +1546,11 @@ function nrDhakaMin(now) {
   const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(now)).split(":");
   return Number(p[0]) * 60 + Number(p[1]);
 }
+// স্লটের অবস্থা: সংখ্যা (পুরোনো ডেটা) বা {status:"done"|"failed"} = শেষ; {status:"retry", tries, retryAt} = আবার চেষ্টা হবে
+const NR_SLOT_TRIES = 3; // একটি স্লটে সর্বোচ্চ কতবার (সাময়িক ব্যর্থতায়) চেষ্টা
+const NR_RETRY_WAIT = 5 * 60000; // ব্যর্থ হলে অন্তত এত পরে আবার
+const nrSlotFinished = (st) => typeof st === "number" || (!!st && (st.status === "done" || st.status === "failed"));
+async function nrMarkSlot(env, key, val) { if (key) await fb(env, "PUT", `newsroomState/slots/${key}`, val); }
 function nrDueSlot(cfg, nowMin) {
   const s = nrSlots(cfg).filter((m) => m <= nowMin && nowMin - m <= NR_GRACE);
   return s.length ? s[s.length - 1] : null;
@@ -1252,12 +1630,23 @@ function nrGate(env, cfg, v, evd, qa) {
   const minQa = Number(env.MIN_QA_SCORE || 85);
   if (!v.enough || !v.content) fails.push("প্রমাণ অপর্যাপ্ত বা লেখা তৈরি হয়নি");
   if (v.verdict !== "verified") fails.push(`যাচাই-স্ট্যাটাস: ${v.verdict}`);
-  const indep = Math.min(Number(v.independentSources) || 0, evd.outlets || 0);
+  const indep = Number(v.independentSources) || 0; // কোডে গোনা মূল-উৎস (AI কেবল কমাতে পারে)
+  const readOrig = (evd.independence && evd.independence.readOrigins) || 0;
   // বড়/নির্ভরযোগ্য সংবাদমাধ্যম বা প্রাথমিক উৎসের পুরো লেখা পড়া গেলে একটি সূত্রই যথেষ্ট
   const needSrc = nrNeedSources(cfg, v);
   const trusted = needSrc === 1;
   if (indep < needSrc) fails.push(`স্বাধীন সূত্র ${indep}টি (দরকার ${needSrc})`);
-  if (evd.pages.length < (trusted ? 1 : 2)) fails.push(`${trusted ? 1 : 2}টির কম সূত্রের পুরো লেখা পড়া গেছে`);
+  // দাবি-ভিত্তিক প্রমাণ: AI-র "verified" বা QA-স্কোর যথেষ্ট নয় — মূল দাবির উদ্ধৃতি কোডে সূত্রের লেখার সাথে মিলতে হবে
+  const gr = v.grounding || {};
+  const coreC = (v.claims || []).filter((c) => c.core);
+  if (!coreC.length) fails.push("মূল দাবি চিহ্নিত নেই");
+  else {
+    const weak = coreC.filter((c) => c.foundRead < 1 || c.foundOrigins < needSrc);
+    if (weak.length) fails.push(`মূল দাবির ${weak.length}টি সূত্রের উদ্ধৃতির সাথে (দরকার ${needSrc}টি মূল-উৎস থেকে) মেলেনি`);
+  }
+  if (gr.downgraded) fails.push(`${gr.downgraded}টি দাবির উদ্ধৃতি সূত্রে মেলেনি (AI "যাচাইকৃত" বললেও)`);
+  if (gr.staleSources) fails.push("সমর্থক সূত্রগুলো ১৪ দিনের চেয়ে পুরোনো");
+  if (readOrig < (trusted ? 1 : 2)) fails.push(`${trusted ? 1 : 2}টির কম স্বাধীন মূল-উৎসের পুরো লেখা পড়া গেছে (পড়া: ${readOrig}টি)`);
   if (v.eventDate) {
     const age = (Date.now() - Date.parse(v.eventDate)) / DAY;
     if (age > 14) fails.push(`পুরোনো ঘটনা (${Math.round(age)} দিন আগের)`);
@@ -1325,6 +1714,8 @@ async function nrRunOne(env, cfg, kind, topic, runId, categories, meta = {}) {
 
   const v = await researchReport(env, topic, categories, "", AbortSignal.timeout(8 * 60000), evd, "", nrAiOpts(cfg, env));
   if (v.content) v.content = nrCleanContent(v.content);
+  // সবচেয়ে লম্বা ধাপ (AI) পেরোল: মেয়াদ বাড়াই; লক অন্য কেউ নিয়ে থাকলে ড্রাফট/পোস্ট তৈরি না করেই থামি (ডুপ্লিকেট ঠেকাতে)
+  if (meta.owner && !(await lockRenew(env, NR_LOCK, meta.owner))) return { ...rec, result: "error", error: "লক হারিয়েছে — বাতিল (অন্য রান দখল নিয়েছে)" };
   const hasText = !!(v.enough && v.content);
   const qa = hasText ? await nrEditorQA(env, v, evd).catch(() => null) : null;
   const fails = nrGate(env, cfg, v, evd, qa);
@@ -1338,16 +1729,17 @@ async function nrRunOne(env, cfg, kind, topic, runId, categories, meta = {}) {
   }
 
   const pass = fails.length === 0;
-  const willPublish = pass && cfg.autoPublish === true;
+  // অটো-প্রকাশের অপরিবর্তনীয় শর্ত: প্রকৃত verdict "verified" না হলে কখনোই নয় — ভবিষ্যতে গেট বদলালেও ভুল স্ট্যাটাসে প্রকাশ ঠেকায়
+  const willPublish = pass && cfg.autoPublish === true && v.verdict === "verified";
   const now = Date.now();
   const id = now.toString(36) + Math.random().toString(36).slice(2, 6);
   const imageUrl = hasText ? await nrImage(env, v.imagePrompt) : "";
 
   const base = {
-    topic, kind, auto: true, runId, theme: meta.theme || "", slot: meta.slot == null ? null : meta.slot, eventDate: v.eventDate || meta.eventDate || "", qa: qa || null, gateFailures: fails, needSources: nrNeedSources(cfg, v),
+    topic, kind, auto: true, runId, theme: meta.theme || "", slot: meta.slot == null ? null : meta.slot, eventDate: v.eventDate || meta.eventDate || "", qa: qa || null, gateFailures: fails, needSources: nrNeedSources(cfg, v), independence: v.independence || null, coreEvent: v.coreEvent || null, grounding: v.grounding || null,
     sources: v.sources, claims: v.claims, verificationStatus: v.verdict, independentSources: v.independentSources,
     primarySource: false, uncertainties: v.uncertainties,
-    warnings: [...v.conflicts, ...(v.sharedOriginNote ? [v.sharedOriginNote] : [])],
+    warnings: [...v.conflicts, ...(v.sharedOriginNote ? [v.sharedOriginNote] : []), ...((v.grounding && v.grounding.notes) || [])],
     report: v.report, titleOptions: v.titleOptions, imagePrompt: v.imagePrompt, socialPost: v.socialPost,
     imageUrl, imageAi: !!imageUrl, createdAt: now, updatedAt: now,
   };
@@ -1362,13 +1754,17 @@ async function nrRunOne(env, cfg, kind, topic, runId, categories, meta = {}) {
 
   let postId = null;
   if (willPublish) {
+    // প্রকাশ অপরিবর্তনীয়: লক হারিয়ে গেলে (অন্য রান দখল নিয়েছে) প্রকাশ না করে থামি
+    if (meta.owner && !(await lockRenew(env, NR_LOCK, meta.owner))) {
+      return { ...rec, result: "error", error: "লক হারিয়েছে — প্রকাশ বাতিল (অন্য রান দখল নিয়েছে)" };
+    }
     const body = v.content +
-      "\n\n(এই সংবাদ AI সহায়তায় তৈরি এবং একাধিক সূত্রের সাথে স্বয়ংক্রিয়ভাবে যাচাই করা হয়েছে।" + (imageUrl ? " ছবিটি AI-নির্মিত প্রতীকী চিত্র, ঘটনাস্থলের আসল ছবি নয়।" : "") + ")";
+      "\n\n(এই সংবাদ AI সহায়তায় তৈরি এবং একাধিক সূত্রের সাথে স্বয়ংক্রিয়ভাবে মিলিয়ে দেখা হয়েছে; এটি স্বয়ংক্রিয় যাচাই, চূড়ান্ত নিশ্চয়তা নয়।" + (imageUrl ? " ছবিটি AI-নির্মিত প্রতীকী চিত্র, ঘটনাস্থলের আসল ছবি নয়।" : "") + ")";
     const created = await fb(env, "POST", "posts", {
       title: draft.title, category: draft.category, description: body, imageUrl, status: "published",
       authorId: "ai-newsroom", authorName: "AR News ডেস্ক", createdAt: now, updatedAt: now,
       summary: draft.summary, seoTitle: draft.seoTitle, metaDescription: draft.metaDescription,
-      keywords: draft.keywords, slug: draft.slug, aiGenerated: true, autoNews: true, eventDate: draft.eventDate || "", verificationStatus: "verified",
+      keywords: draft.keywords, slug: draft.slug, aiGenerated: true, autoNews: true, eventDate: draft.eventDate || "", verificationStatus: v.verdict, // প্রকৃত (কোডে-যাচাই করা) অবস্থা; হার্ডকোড নয়
       sources: v.sources.filter((s) => /^https?:\/\//i.test(s.url)).slice(0, 10).map((s) => ({ title: s.title || "", url: s.url })),
     });
     postId = created && created.name;
@@ -1379,11 +1775,24 @@ async function nrRunOne(env, cfg, kind, topic, runId, categories, meta = {}) {
 }
 
 const NR_KEPT = ["published", "draft_dry_run", "held_for_review"];
-const NR_ATTEMPT_COST = 30; // একটি প্রার্থী চেষ্টায় আনুমানিক সর্বোচ্চ অনুরোধ
+const NR_ATTEMPT_COST = 37; // একটি প্রার্থী চেষ্টায় আনুমানিক সর্বোচ্চ অনুরোধ (লক-হার্টবিট ২টি ও কাজ-সংরক্ষণ ট্রানজাকশনসহ)। ফ্রি প্ল্যানে ৪৫ সীমায় পুনরায়-শুরুর ওভারহেড ~৬ ধরে ৪৩-এ মেলে — এর বেশি বাড়ালে ফ্রি প্ল্যানে কোনো চেষ্টাই চলবে না
 
 async function nrFinish(env, cfg, job, today) {
   const results = job.results || [];
   const keptRes = results.find((r) => NR_KEPT.includes(r.result));
+  // সবার আগে স্লটের চূড়ান্ত অবস্থা লিখি (ব্যর্থ হলে কাজ মুছি না, পরের রান আবার শেষ করবে)
+  let slotNote = "";
+  if (!job.manual && job.slotKey) {
+    const tries = Number(job.tries || 1);
+    // সাময়িক ব্যর্থতা: বিষয় বাছাই ব্যর্থ/খালি, বা কোনো প্রার্থীতে ত্রুটি (RSS/Gemini/Firebase) — আর কোনো খবরও মেলেনি
+    const transient = job.kept === 0 && (!(job.pool || []).length || results.some((r) => r.result === "pick_failed" || r.result === "error"));
+    if (transient && tries < NR_SLOT_TRIES) {
+      await nrMarkSlot(env, job.slotKey, { status: "retry", tries, at: Date.now(), retryAt: Date.now() + NR_RETRY_WAIT, last: String((results.find((r) => r.error) || {}).error || "").slice(0, 120) });
+      slotNote = ` — সাময়িক ব্যর্থতা, আবার চেষ্টা হবে (${tries}/${NR_SLOT_TRIES})`;
+    } else {
+      await nrMarkSlot(env, job.slotKey, { status: transient ? "failed" : "done", tries, kept: job.kept, at: Date.now() });
+    }
+  }
   const daily = (await fb(env, "GET", "newsroomState/daily").catch(() => null)) || {};
   const base = daily.date === today ? Number(daily.count || 0) : 0;
   await fb(env, "PUT", "newsroomState/daily", { date: today, count: base + job.kept }).catch(() => {});
@@ -1393,7 +1802,7 @@ async function nrFinish(env, cfg, job, today) {
   await fb(env, "PUT", "newsroomState/job", null).catch(() => {});
   const pub = results.filter((r) => r.result === "published").length;
   const del = results.filter((r) => r.result === "discarded_weak_evidence").length;
-  await flushStatus(env, { kind: "newsroom", ok: job.kept > 0, msg: `অটো নিউজ: ${job.kept}টি খবর পাওয়া গেছে (প্রকাশ ${pub}টি), ${del}টি যাচাইয়ে বাদ${job.kept ? "" : " — স্লট বাদ"}${run.dryRun ? ", অটো-প্রকাশ বন্ধ" : ""}` });
+  await flushStatus(env, { kind: "newsroom", ok: job.kept > 0, msg: `অটো নিউজ: ${job.kept}টি খবর পাওয়া গেছে (প্রকাশ ${pub}টি), ${del}টি যাচাইয়ে বাদ${job.kept ? "" : slotNote || " — স্লট বাদ"}${run.dryRun ? ", অটো-প্রকাশ বন্ধ" : ""}` });
   return { runId: job.id, ...run };
 }
 
@@ -1408,24 +1817,57 @@ async function runNewsroomCore(env, opts = {}) {
   const t0 = Date.now();
   const today = dhakaDate();
   const cfg = nrCfg(await fb(env, "GET", "newsroomConfig"), env);
+  // লক না নিয়েই দ্রুত বাদ: চলমান কাজ নেই এবং এখন স্লটও নয় (cron প্রতি ১০ মিনিটে এসে অযথা লক নেবে না)
+  const peek = await fb(env, "GET", "newsroomState/job").catch(() => null);
+  const peekLive = peek && t0 - Number(peek.startedAt || 0) <= 3 * 3600000;
+  if (!opts.manual && !peekLive) {
+    if (!cfg.enabled) return { skipped: "অটোমেশন বন্ধ" };
+    if (nrDueSlot(cfg, nrDhakaMin(t0)) == null) return { skipped: "এখন নির্ধারিত স্লট নয়" };
+  }
+  // অ্যাটমিক লক: cron ও প্যানেল একসাথে এলে ঠিক একজন পায়; বাকিরা "ব্যস্ত" ফেরত পায়
+  const owner = newOwner();
+  if (!(await lockAcquire(env, NR_LOCK, owner))) return { busy: true, pending: true, runId: peek ? peek.id : null };
+  try {
+    return await nrLocked(env, opts, cfg, owner, t0, today);
+  } finally {
+    await lockRelease(env, NR_LOCK, owner);
+  }
+}
+
+// কাজের অবস্থা সংরক্ষণ: ডাটাবেসে এখনো একই job.id থাকলেই লিখি (অন্য রান বদলে/মুছে দিলে অন্যের কাজ নষ্ট করি না)
+async function nrSaveJob(env, job) {
+  try { return (await fbTxn(env, "newsroomState/job", (c) => (c && c.id === job.id ? job : undefined))).committed; }
+  catch (e) { return true; } // সাময়িক নেটওয়ার্ক-ত্রুটি: লকের হার্টবিট আলাদাভাবে ধরবে
+}
+
+async function nrLocked(env, opts, cfg, owner, t0, today) {
+  // লক হাতে নিয়ে কাজের অবস্থা আবার পড়ি (এটাই নির্ভরযোগ্য)
   let job = await fb(env, "GET", "newsroomState/job").catch(() => null);
   if (job && t0 - Number(job.startedAt || 0) > 3 * 3600000) job = null; // বাসি কাজ বাদ
-  if (job && job.lockedAt && t0 - Number(job.lockedAt) < 240000) return { busy: true, pending: true, runId: job.id };
 
   const categories = env.CATEGORIES ? listFrom(env.CATEGORIES) : DEFAULT_CATEGORIES;
   if (!job) {
-    let slotMin = null;
+    let slotMin = null, slotKey = null, slotTries = 0;
     if (!opts.manual) {
       if (!cfg.enabled) return { skipped: "অটোমেশন বন্ধ" };
       slotMin = nrDueSlot(cfg, nrDhakaMin(t0));
       if (slotMin == null) return { skipped: "এখন নির্ধারিত স্লট নয়" };
-      const slotKey = `${today}-s${slotMin}`;
-      if (await fb(env, "GET", `newsroomState/slots/${slotKey}`)) return { skipped: "এই স্লট আগেই হয়েছে" };
-      await fb(env, "PUT", `newsroomState/slots/${slotKey}`, t0);
+      slotKey = `${today}-s${slotMin}`;
+      // স্লট এখানে "সম্পন্ন" ধরা হয় না — শুধু এ পর্যন্ত কতবার চেষ্টা হয়েছে দেখি (সম্পন্ন চিহ্ন পড়ে nrFinish-এ, কাজ শেষে)। এই পড়া ব্যর্থ হলে রান থেমে যায়; cron আবার চেষ্টা করবে
+      const st = await fb(env, "GET", `newsroomState/slots/${slotKey}`);
+      if (nrSlotFinished(st)) return { skipped: "এই স্লট আগেই সম্পন্ন" };
+      slotTries = st && st.status === "retry" ? Number(st.tries || 0) : 0;
+      if (slotTries >= NR_SLOT_TRIES) { await nrMarkSlot(env, slotKey, { status: "failed", tries: slotTries, at: t0 }); return { skipped: `এই স্লটে ${slotTries}বার চেষ্টা হয়েছে — বাদ` }; }
+      if (st && Number(st.retryAt) > t0) return { skipped: "এই স্লট পুনরায়-চেষ্টার অপেক্ষায়" };
     }
     const daily = (await fb(env, "GET", "newsroomState/daily").catch(() => null)) || {};
     const base = daily.date === today ? Number(daily.count || 0) : 0;
-    if (base >= cfg.dailyMax && !opts.manual) return { skipped: `আজকের সীমা (${cfg.dailyMax}টি) শেষ` };
+    if (base >= cfg.dailyMax && !opts.manual) {
+      await nrMarkSlot(env, slotKey, { status: "done", note: "daily_limit", at: t0 });
+      return { skipped: `আজকের সীমা (${cfg.dailyMax}টি) শেষ` };
+    }
+    // চেষ্টা গুনে রাখি (ক্র্যাশ হলেও অসীম পুনরাবৃত্তি হবে না) — তবুও স্লট "সম্পন্ন" নয়, "retry"
+    if (slotKey) await nrMarkSlot(env, slotKey, { status: "retry", tries: slotTries + 1, at: t0, retryAt: t0 + NR_RETRY_WAIT });
     const cleaned = cfg.autoDelete ? await nrCleanup(env).catch(() => 0) : 0;
     const recent = Object.values((await fb(env, "GET", "newsroomRuns", undefined, 'orderBy="$key"&limitToLast=8&').catch(() => null)) || {})
       .flatMap((r) => (Array.isArray(r.items) ? r.items : []).map((i) => i.topic)).filter(Boolean);
@@ -1443,10 +1885,8 @@ async function runNewsroomCore(env, opts = {}) {
       }
       pool = cands.map((x) => ({ w: "one", k: "fresh", t: x.topic, theme: x.theme, ev: x.eventDate || "" }));
     }
-    job = { id: t0.toString(36), startedAt: t0, manual: !!opts.manual, slot: slotMin, base, cleaned, pool, idx: 0, kept: 0, got: [], results, lockedAt: t0 };
+    job = { id: t0.toString(36) + Math.random().toString(36).slice(2, 6), owner, startedAt: t0, manual: !!opts.manual, slot: slotMin, slotKey, tries: slotTries + 1, base, cleaned, pool, idx: 0, kept: 0, got: [], results };
     await fb(env, "PUT", "newsroomState/job", job);
-  } else {
-    await fb(env, "PATCH", "newsroomState/job", { lockedAt: t0 }).catch(() => {});
   }
   job.results = job.results || [];
   job.got = job.got || [];
@@ -1460,18 +1900,22 @@ async function runNewsroomCore(env, opts = {}) {
     if (job.got.includes(e.w)) { job.idx += 1; continue; }
     if (!job.manual && Number(job.base || 0) + job.kept >= cfg.dailyMax) { job.results.push({ kind: e.k, topic: e.t, result: "daily_limit" }); break; }
     if (SUBS + NR_ATTEMPT_COST > nrLimit(env)) { pending = true; break; }
+    // হার্টবিট: প্রতি চেষ্টার আগে লকের মেয়াদ বাড়াই; অন্য কেউ লক নিয়ে থাকলে এখানেই থামি
+    if (!(await lockRenew(env, NR_LOCK, owner))) return { busy: true, pending: true, runId: job.id, lockLost: true };
     let r;
-    try { r = await nrRunOne(env, cfg, e.k, e.t, job.id, categories, { theme: e.theme || "", slot: job.slot, eventDate: e.ev || "" }); }
+    try { r = await nrRunOne(env, cfg, e.k, e.t, job.id, categories, { theme: e.theme || "", slot: job.slot, eventDate: e.ev || "", owner }); }
     catch (err) { r = { kind: e.k, topic: e.t, theme: e.theme || "", result: "error", error: String((err && err.message) || err).slice(0, 200) }; }
     job.results.push(r);
     job.idx += 1;
     if (NR_KEPT.includes(r.result)) { job.kept += 1; job.got.push(e.w); }
-    await fb(env, "PUT", "newsroomState/job", { ...job, lockedAt: Date.now() }).catch(() => {});
+    if (!(await nrSaveJob(env, job))) return { busy: true, pending: true, runId: job.id, lockLost: true };
   }
   if (pending) {
-    await fb(env, "PUT", "newsroomState/job", { ...job, lockedAt: 0 }).catch(() => {});
+    if (!(await nrSaveJob(env, job))) return { busy: true, pending: true, runId: job.id, lockLost: true };
     return { pending: true, runId: job.id, kept: job.kept, tried: job.results.length };
   }
+  // শেষ ধাপের আগে আবার নিশ্চিত হই যে লক আমারই (নইলে অন্য রানের ফল মুছে দিতে পারি)
+  if (!(await lockRenew(env, NR_LOCK, owner))) return { busy: true, pending: true, runId: job.id, lockLost: true };
   return nrFinish(env, cfg, job, today);
 }
 
@@ -1525,7 +1969,7 @@ async function nrHandle(env, input) {
   const monitor = {
     now: nowMin, nextSlot: cfg.enabled ? (next !== undefined ? next : null) : null, nextTomorrow: cfg.enabled && next === undefined && slots.length ? slots[0] : null,
     nextTheme: order[0] ? order[0].key : null, lastTheme: rot.last || null,
-    slotsToday: slots.map((m) => ({ m, done: !!doneObj[`${today}-s${m}`] })),
+    slotsToday: slots.map((m) => { const st = doneObj[`${today}-s${m}`]; return { m, done: nrSlotFinished(st), retry: !!st && st.status === "retry", tries: st && st.tries ? Number(st.tries) : 0 }; }),
     job: job ? { idx: Number(job.idx || 0), total: (job.pool || []).length, theme: ((job.pool || [])[Number(job.idx || 0)] || {}).theme || "", slot: job.slot == null ? null : job.slot } : null,
     lastPublished: lastPub ? { title: lastPub.title, at: lastPub.publishedAt, category: lastPub.category, theme: lastPub.theme || "" } : null,
   };
