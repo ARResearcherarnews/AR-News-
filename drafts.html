@@ -1,14 +1,26 @@
 <!DOCTYPE html>
 <html lang="bn">
 <head>
+<script>try{var _u=JSON.parse(localStorage.getItem("ar_drafts_ui")||"{}"),_r=document.documentElement;_r.setAttribute("data-theme",_u.theme||"auto");_r.setAttribute("data-size",_u.size||"m");_r.setAttribute("data-density",_u.density||"n");_r.setAttribute("data-width",_u.width||"full");}catch(e){}</script>
+
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AR নিউজরুম">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0F1B2D">
   <title>AI নিউজরুম | AR News</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- কভার ছবিতে বাংলা লেখা আঁকতে Hind Siliguri লাগে -->
-  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <!-- ফন্ট-CSS পেজ-রেন্ডার আটকায় না (আগে ধীর নেটওয়ার্কে সাদা পর্দায় অপেক্ষা করাত); না এলে system ফন্টেই চলে -->
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap"></noscript></noscript>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     [hidden] { display: none !important; }
@@ -19,7 +31,7 @@
       --shadow: none;
       --font-display: system-ui, -apple-system, "Noto Sans Bengali", "Hind Siliguri", sans-serif;
     }
-    body { font-family: "Hind Siliguri", "Noto Sans Bengali", system-ui, sans-serif; color: #0F1B2D; background: #F3F5F8; padding-bottom: 85px; }
+    body { font-family: "Hind Siliguri", "Noto Sans Bengali", "Nirmala UI", "Kalpurush", system-ui, sans-serif; color: #0F1B2D; background: #F3F5F8; padding-bottom: 85px; }
     button, input, select, textarea { font: inherit; }
     button { cursor: pointer; }
     .main { max-width: none; margin: 0; padding: 0; }
@@ -245,21 +257,124 @@
     #ar-drafts-overlay .dr-mon { padding: 12px 16px; background: #F8F9FB; border-bottom: 1px solid var(--d-line); display: flex; flex-direction: column; gap: 4px; }
     #ar-drafts-overlay .dr-mon .m { font-size: 13px; color: var(--d-mut); }
     #ar-drafts-overlay .dr-mon .big { font-size: 21px; font-weight: 700; }
-  </style>
+    /* nav.js-এর হেডার/ফুটার JS চলার আগেই লুকানো (ঝলকানি এড়াতে) */
+    body > *:not(main):not(script):not(style):not(link):not(noscript):not(#dr-conn) { display: none !important; }
+    /* লোডিং-স্কেলেটন */
+    #ar-drafts-overlay .dr-skel { height: 78px; border-radius: 14px; margin-bottom: 10px; background: linear-gradient(90deg, #E8ECF2 25%, #F3F5F8 37%, #E8ECF2 63%); background-size: 400% 100%; animation: dr-sh 1.3s ease infinite; }
+    @keyframes dr-sh { 0% { background-position: 100% 50%; } 100% { background-position: 0 50%; } }
+    @media (prefers-reduced-motion: reduce) { #ar-drafts-overlay .dr-skel { animation: none; } }
+  
+/* ---- লোডিং: মাঝখানে ঘূর্ণায়মান বৃত্ত ---- */
+#ar-drafts-overlay .dr-spinwrap { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 55vh; min-height: calc(100dvh - 210px); color: var(--d-mut); }
+#ar-drafts-overlay .dr-spin { position: relative; width: 52px; height: 52px; border-radius: 50%; border: 4px solid rgba(14,124,134,.16); border-top-color: #0E7C86; border-right-color: #0E7C86; animation: drspin .9s cubic-bezier(.55,.15,.45,.85) infinite; }
+#ar-drafts-overlay .dr-spin::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; border: 3px solid transparent; border-bottom-color: rgba(15,27,45,.35); animation: drspin 1.4s linear infinite reverse; }
+#ar-drafts-overlay .dr-spintxt { font-size: 14px; font-weight: 600; letter-spacing: .2px; }
+@keyframes drspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #ar-drafts-overlay .dr-spin, #ar-drafts-overlay .dr-spin::after { animation-duration: 2.6s; } } /* বন্ধ নয়, ধীর — ঘূর্ণনই "লোড হচ্ছে" বোঝায় */
+html[data-theme="dark"] #ar-drafts-overlay .dr-spin::after { border-bottom-color: rgba(230,236,245,.45); }
+/* ---- ত্রুটি-অবস্থা: মাঝখানে আইকন, শিরোনাম, বার্তা, আবার-চেষ্টা ---- */
+#ar-drafts-overlay .dr-errstate { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; min-height: 55vh; min-height: calc(100dvh - 210px); padding: 0 24px; box-sizing: border-box; }
+#ar-drafts-overlay .dr-erricon { width: 60px; height: 60px; border-radius: 50%; background: var(--d-badb); color: var(--d-bad); display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 700; margin-bottom: 4px; box-shadow: 0 0 0 8px rgba(179,18,42,.07); }
+#ar-drafts-overlay .dr-errtitle { font-size: 19px; font-weight: 700; }
+#ar-drafts-overlay .dr-errtext { font-size: 14.5px; color: var(--d-mut); line-height: 1.65; max-width: 330px; }
+#ar-drafts-overlay .dr-errstate .btn { margin-top: 10px; min-width: 190px; }
+/* ---- ফোন পূর্ণ-পর্দা লেআউট: প্রান্ত থেকে প্রান্ত, নচ/স্ট্যাটাস-বার ও হোম-বার নিরাপদ, ঠিকানা-বার ওঠানামায় উচ্চতা ঠিক ---- */
+html, body { margin: 0; width: 100%; min-height: 100%; overscroll-behavior-y: none; -webkit-text-size-adjust: 100%; }
+body { overflow-x: clip; } /* hidden নয়: hidden হলে sticky হেডার/নিচের বার ভেঙে যায় */
+#ar-drafts-overlay .dr-app { width: 100%; min-height: 100vh; min-height: 100dvh; }
+#ar-drafts-overlay .dr-hd { padding-top: calc(12px + env(safe-area-inset-top, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#ar-drafts-overlay .dr-content { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#ar-drafts-overlay .dr-bnav { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+html[data-width="full"] #ar-drafts-overlay .dr-app { max-width: none; margin: 0; box-shadow: none; }
+html[data-width="full"] #ar-drafts-overlay .dr-content { max-width: none; }
+html[data-width="phone"] #ar-drafts-overlay .dr-app { max-width: 520px; margin: 0 auto; box-shadow: 0 0 0 1px rgba(15,27,45,.08), 0 10px 40px rgba(15,27,45,.12); }
+/* ---- প্রফেশনাল চেহারা: টোকেন, থিম (হালকা/গাঢ়/স্বয়ংক্রিয়), লেখার আকার, কমপ্যাক্ট ---- */
+#ar-drafts-overlay .dr-it, #ar-drafts-overlay .dr-card { box-shadow: 0 1px 2px rgba(15,27,45,.06); transition: box-shadow .15s, transform .15s; }
+#ar-drafts-overlay .dr-it:hover { box-shadow: 0 4px 14px rgba(15,27,45,.12); transform: translateY(-1px); }
+#ar-drafts-overlay .dr-it .t { font-size: 16px; font-weight: 600; line-height: 1.4; }
+#ar-drafts-overlay .dr-seg button.on { box-shadow: 0 1px 3px rgba(15,27,45,.2); }
+#ar-drafts-overlay .dr-hd { box-shadow: 0 1px 0 rgba(255,255,255,.06), 0 4px 14px rgba(15,27,45,.18); }
+#ar-drafts-overlay .dr-nv.on { color: #0E7C86; font-weight: 700; }
+#ar-drafts-overlay .dr-ap h3 { margin: 0 0 8px; font-size: 14px; color: var(--d-mut); }
+#ar-drafts-overlay .dr-ap .dr-seg { margin-bottom: 14px; }
+html[data-size="s"] #ar-drafts-overlay { zoom: .94; }
+html[data-size="l"] #ar-drafts-overlay { zoom: 1.1; }
+html[data-density="c"] #ar-drafts-overlay .dr-it { padding: 9px 12px; gap: 4px; }
+html[data-density="c"] #ar-drafts-overlay .dr-grid { gap: 6px; }
+html[data-density="c"] #ar-drafts-overlay .dr-card { padding: 12px; }
+html[data-theme="dark"] body{background:#0B1220;color:#E6ECF5}
+html[data-theme="dark"] #ar-drafts-overlay{--d-ink:#E6ECF5;--d-mut:#9FB0C8;--d-line:#2A3548;--d-navy:#0A1220;--d-navy2:#16233A;--d-ok:#5CD08A;--d-okb:#12301F;--d-warn:#F0B35A;--d-warnb:#3A2A0C;--d-bad:#FF8A98;--d-badb:#3A1219;--d-blue:#8DB4FF;--d-blueb:#16294A}
+html[data-theme="dark"] #ar-drafts-overlay .btn.ghost,html[data-theme="dark"] #ar-drafts-overlay .btn.ghost:hover,html[data-theme="dark"] #ar-drafts-overlay .btn.secondary,html[data-theme="dark"] #ar-drafts-overlay .btn.secondary:hover,html[data-theme="dark"] #ar-drafts-overlay .dr-actbar,html[data-theme="dark"] #ar-drafts-overlay .dr-ar button,html[data-theme="dark"] #ar-drafts-overlay .dr-bnav,html[data-theme="dark"] #ar-drafts-overlay .dr-card,html[data-theme="dark"] #ar-drafts-overlay .dr-chip,html[data-theme="dark"] #ar-drafts-overlay .dr-chipb,html[data-theme="dark"] #ar-drafts-overlay .dr-edtab,html[data-theme="dark"] #ar-drafts-overlay .dr-empty,html[data-theme="dark"] #ar-drafts-overlay .dr-f input[type=text],html[data-theme="dark"] #ar-drafts-overlay .dr-f select,html[data-theme="dark"] #ar-drafts-overlay .dr-f textarea,html[data-theme="dark"] #ar-drafts-overlay .dr-grid,html[data-theme="dark"] #ar-drafts-overlay .dr-it,html[data-theme="dark"] #ar-drafts-overlay .dr-it:hover,html[data-theme="dark"] #ar-drafts-overlay .dr-menu,html[data-theme="dark"] #ar-drafts-overlay .dr-menu button:hover,html[data-theme="dark"] #ar-drafts-overlay .dr-mon,html[data-theme="dark"] #ar-drafts-overlay .dr-more,html[data-theme="dark"] #ar-drafts-overlay .dr-opt,html[data-theme="dark"] #ar-drafts-overlay .dr-panel,html[data-theme="dark"] #ar-drafts-overlay .dr-pill.gr,html[data-theme="dark"] #ar-drafts-overlay .dr-r,html[data-theme="dark"] #ar-drafts-overlay .dr-r select,html[data-theme="dark"] #ar-drafts-overlay .dr-row.hd,html[data-theme="dark"] #ar-drafts-overlay .dr-row:hover,html[data-theme="dark"] #ar-drafts-overlay .dr-seg,html[data-theme="dark"] #ar-drafts-overlay .dr-seg button,html[data-theme="dark"] #ar-drafts-overlay .dr-seg button.on,html[data-theme="dark"] #ar-drafts-overlay .dr-slots,html[data-theme="dark"] #ar-drafts-overlay .dr-slots span,html[data-theme="dark"] #ar-drafts-overlay .dr-stat,html[data-theme="dark"] #ar-drafts-overlay .dr-stats3,html[data-theme="dark"] #ar-drafts-overlay .dr-stats3 .dr-stat,html[data-theme="dark"] #ar-drafts-overlay .dr-sw span::after,html[data-theme="dark"] #ar-drafts-overlay .dr-table,html[data-theme="dark"] #ar-drafts-overlay .dr-time,html[data-theme="dark"] #ar-drafts-overlay .rv-pending_review,html[data-theme="dark"] #ar-drafts-overlay .st-unverified{background:#141E30 !important;border-color:#2A3548 !important;color:#E6ECF5}
+html[data-theme="dark"] #ar-drafts-overlay .dr-seg button.on{background:#0E7C86 !important;color:#fff !important;border-color:#0E7C86 !important}
+html[data-theme="dark"] #ar-drafts-overlay .dr-empty{border-color:#2A3548}
+html[data-theme="dark"] #ar-drafts-overlay .dr-sech,
+html[data-theme="dark"] #ar-drafts-overlay .dr-note,
+html[data-theme="dark"] #ar-drafts-overlay .dr-f,
+html[data-theme="dark"] #ar-drafts-overlay .dr-actions{background:#141E30 !important;border-color:#2A3548 !important;color:#E6ECF5}
+html[data-theme="dark"] #ar-drafts-overlay .dr-sech{background:#101A2B !important;color:#9FB0C8}
+
+@media (prefers-color-scheme: dark) {
+html[data-theme="auto"] body{background:#0B1220;color:#E6ECF5}
+html[data-theme="auto"] #ar-drafts-overlay{--d-ink:#E6ECF5;--d-mut:#9FB0C8;--d-line:#2A3548;--d-navy:#0A1220;--d-navy2:#16233A;--d-ok:#5CD08A;--d-okb:#12301F;--d-warn:#F0B35A;--d-warnb:#3A2A0C;--d-bad:#FF8A98;--d-badb:#3A1219;--d-blue:#8DB4FF;--d-blueb:#16294A}
+html[data-theme="auto"] #ar-drafts-overlay .btn.ghost,html[data-theme="auto"] #ar-drafts-overlay .btn.ghost:hover,html[data-theme="auto"] #ar-drafts-overlay .btn.secondary,html[data-theme="auto"] #ar-drafts-overlay .btn.secondary:hover,html[data-theme="auto"] #ar-drafts-overlay .dr-actbar,html[data-theme="auto"] #ar-drafts-overlay .dr-ar button,html[data-theme="auto"] #ar-drafts-overlay .dr-bnav,html[data-theme="auto"] #ar-drafts-overlay .dr-card,html[data-theme="auto"] #ar-drafts-overlay .dr-chip,html[data-theme="auto"] #ar-drafts-overlay .dr-chipb,html[data-theme="auto"] #ar-drafts-overlay .dr-edtab,html[data-theme="auto"] #ar-drafts-overlay .dr-empty,html[data-theme="auto"] #ar-drafts-overlay .dr-f input[type=text],html[data-theme="auto"] #ar-drafts-overlay .dr-f select,html[data-theme="auto"] #ar-drafts-overlay .dr-f textarea,html[data-theme="auto"] #ar-drafts-overlay .dr-grid,html[data-theme="auto"] #ar-drafts-overlay .dr-it,html[data-theme="auto"] #ar-drafts-overlay .dr-it:hover,html[data-theme="auto"] #ar-drafts-overlay .dr-menu,html[data-theme="auto"] #ar-drafts-overlay .dr-menu button:hover,html[data-theme="auto"] #ar-drafts-overlay .dr-mon,html[data-theme="auto"] #ar-drafts-overlay .dr-more,html[data-theme="auto"] #ar-drafts-overlay .dr-opt,html[data-theme="auto"] #ar-drafts-overlay .dr-panel,html[data-theme="auto"] #ar-drafts-overlay .dr-pill.gr,html[data-theme="auto"] #ar-drafts-overlay .dr-r,html[data-theme="auto"] #ar-drafts-overlay .dr-r select,html[data-theme="auto"] #ar-drafts-overlay .dr-row.hd,html[data-theme="auto"] #ar-drafts-overlay .dr-row:hover,html[data-theme="auto"] #ar-drafts-overlay .dr-seg,html[data-theme="auto"] #ar-drafts-overlay .dr-seg button,html[data-theme="auto"] #ar-drafts-overlay .dr-seg button.on,html[data-theme="auto"] #ar-drafts-overlay .dr-slots,html[data-theme="auto"] #ar-drafts-overlay .dr-slots span,html[data-theme="auto"] #ar-drafts-overlay .dr-stat,html[data-theme="auto"] #ar-drafts-overlay .dr-stats3,html[data-theme="auto"] #ar-drafts-overlay .dr-stats3 .dr-stat,html[data-theme="auto"] #ar-drafts-overlay .dr-sw span::after,html[data-theme="auto"] #ar-drafts-overlay .dr-table,html[data-theme="auto"] #ar-drafts-overlay .dr-time,html[data-theme="auto"] #ar-drafts-overlay .rv-pending_review,html[data-theme="auto"] #ar-drafts-overlay .st-unverified{background:#141E30 !important;border-color:#2A3548 !important;color:#E6ECF5}
+html[data-theme="auto"] #ar-drafts-overlay .dr-seg button.on{background:#0E7C86 !important;color:#fff !important;border-color:#0E7C86 !important}
+html[data-theme="auto"] #ar-drafts-overlay .dr-empty{border-color:#2A3548}
+html[data-theme="auto"] #ar-drafts-overlay .dr-sech,
+html[data-theme="auto"] #ar-drafts-overlay .dr-note,
+html[data-theme="auto"] #ar-drafts-overlay .dr-f,
+html[data-theme="auto"] #ar-drafts-overlay .dr-actions{background:#141E30 !important;border-color:#2A3548 !important;color:#E6ECF5}
+html[data-theme="auto"] #ar-drafts-overlay .dr-sech{background:#101A2B !important;color:#9FB0C8}
+}
+
+/* ---- মোবাইল ফুল-স্ক্রিন: কিনারা-থেকে-কিনারা, নচ/হোম-বার নিরাপদ, ১০০dvh ---- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: #0F1B2D; }
+html, body { margin: 0; min-height: 100vh; min-height: 100dvh; overflow-x: clip; -webkit-tap-highlight-color: transparent; }
+body { background: #F3F5F8; }
+html[data-theme="dark"] body { background: #0B1220; }
+#ar-drafts-overlay { min-height: 100vh; min-height: 100dvh; }
+#ar-drafts-overlay .dr-app { min-height: 100vh; min-height: 100dvh; width: 100%; max-width: none; }
+#ar-drafts-overlay .dr-hd { padding-top: calc(12px + env(safe-area-inset-top)); padding-left: calc(14px + env(safe-area-inset-left)); padding-right: calc(14px + env(safe-area-inset-right)); }
+#ar-drafts-overlay .dr-content { max-width: none; padding: 12px calc(12px + env(safe-area-inset-right)) 16px calc(12px + env(safe-area-inset-left)); gap: 14px; }
+#ar-drafts-overlay .dr-bnav { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+#ar-drafts-overlay .dr-grid { grid-template-columns: minmax(0, 1fr); }
+#ar-drafts-overlay .dr-card, #ar-drafts-overlay .dr-it { min-width: 0; overflow-wrap: anywhere; }
+#ar-drafts-overlay img, #ar-drafts-overlay canvas, #ar-drafts-overlay video { max-width: 100%; height: auto; }
+#ar-drafts-overlay table { display: block; max-width: 100%; overflow-x: auto; }
+#ar-drafts-overlay pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+#ar-drafts-overlay .dr-seg { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+#ar-drafts-overlay .dr-seg::-webkit-scrollbar { display: none; }
+#ar-drafts-overlay .dr-seg button { flex: 1 0 auto; white-space: nowrap; }
+#ar-drafts-overlay button, #ar-drafts-overlay .dr-it, #ar-drafts-overlay .dr-nv { touch-action: manipulation; }
+#ar-drafts-overlay .dr-f { padding-left: 0; padding-right: 0; }
+/* বড় স্ক্রিনেও ফোনের মতো একটি কলাম (পাশে ফাঁকা), তবে ফোনে পুরোটাই */
+@media (min-width: 820px) {
+  #ar-drafts-overlay .dr-app { max-width: 640px; margin: 0 auto; box-shadow: 0 0 0 1px rgba(15,27,45,.08), 0 10px 40px rgba(15,27,45,.12); background: var(--d-bg, #F3F5F8); }
+  html[data-theme="dark"] #ar-drafts-overlay .dr-app { background: #0B1220; }
+}
+@media (max-height: 480px) and (orientation: landscape) { #ar-drafts-overlay .dr-hd { padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 6px; } #ar-drafts-overlay .dr-nv { min-height: 40px; } }
+</style>
 </head>
 <body>
 
   <main class="main">
-    <div id="ar-drafts-overlay"><div class="dr-wrap" id="dr-wrap"><div class="dr-empty">লোড হচ্ছে...</div></div></div>
+    <div id="ar-drafts-overlay"><div class="dr-wrap" id="dr-wrap"><div class="dr-app"><div class="dr-hd"><b>AR নিউজরুম</b></div><div class="dr-content" style="display:flex"><div class="dr-spinwrap" role="status" aria-live="polite"><div class="dr-spin" aria-hidden="true"></div><div class="dr-spintxt" id="dr-bootmsg">লোড হচ্ছে…</div></div></div></div></div></div>
   </main>
 
-  <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-database-compat.js"></script>
-  <script src="./config.js"></script>
-  <script src="./nav.js"></script>
   <script>
-(function () {
+  // ধীর/ব্লক-করা সংযোগে (Firebase SDK/config.js না এলে) চিরকাল "লোড হচ্ছে" না দেখিয়ে ১০ সেকেন্ডে কারণ ও আবার-চেষ্টা বোতাম
+  setTimeout(function () {
+    if (window.__drShown) return;
+    var m = document.getElementById("dr-bootmsg");
+    if (m) m.innerHTML = 'সংযোগ ধীর, অথবা স্ক্রিপ্ট লোড হয়নি।<br><button type="button" class="btn" onclick="location.reload()" style="margin-top:10px">আবার চেষ্টা করুন</button>';
+  }, 10000);
+  </script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.13.0/firebase-database-compat.js"></script>
+  <script defer src="./config.js"></script>
+  <script defer src="./nav.js"></script>
+  <script>
+document.addEventListener("DOMContentLoaded", function () {
   "use strict";
 
 
@@ -372,8 +487,7 @@
     return overlay;
   }
   function openOverlay() {
-    setTimeout(loadStatus, 0);
-    setTimeout(loadNr, 0);
+    setTimeout(startBackground, 2500); // নইলে প্রথম ডেটা এলেই (afterChange) শুরু
     ensureOverlay();
     render();
   }
@@ -395,6 +509,7 @@
   }
 
   function render() {
+    window.__drShown = true;
     if (!overlay) return;
     var wrap = $("dr-wrap");
     if (openId && drafts[openId]) {
@@ -411,7 +526,14 @@
     openId = null;
     wrap.removeAttribute("data-open");
     var keepT = val("dr-newtitle"), keepC = val("dr-newcat"), keepU = val("dr-newurl"), keepX = val("dr-newtext"), keepN = val("dr-nrtopic");
-    wrap.innerHTML = shell(sectionHtml());
+    var html;
+    try { html = shell(sectionHtml()); }
+    catch (e) {
+      console.error("[render]", e);
+      try { html = shell(section === "list" ? '<div class="dr-empty bad">তালিকা দেখাতে সমস্যা হয়েছে — পেজ রিলোড করুন।</div>' : listHtml()); } // অন্য অংশ ভাঙলে ড্রাফট-তালিকাই দেখাই
+      catch (e2) { html = '<div class="dr-empty bad">পেজ দেখাতে সমস্যা হয়েছে — রিলোড করুন।</div>'; }
+    }
+    wrap.innerHTML = html;
     if (keepT && $("dr-newtitle")) $("dr-newtitle").value = keepT;
     if (keepC && $("dr-newcat")) $("dr-newcat").value = keepC;
     if (keepU && $("dr-newurl")) $("dr-newurl").value = keepU;
@@ -419,11 +541,40 @@
     if (keepN && $("dr-nrtopic")) $("dr-nrtopic").value = keepN;
   }
 
+  /* ---------- চেহারা-সেটিং (এই ডিভাইসে সংরক্ষিত) ---------- */
+  function uiPrefs() { try { return JSON.parse(localStorage.getItem("ar_drafts_ui") || "{}") || {}; } catch (e) { return {}; } }
+  function setAppearance(k, v) {
+    var u = uiPrefs(); u[k] = v;
+    try { localStorage.setItem("ar_drafts_ui", JSON.stringify(u)); } catch (e) { /* ব্রাউজার বাধা দিলে শুধু এই সেশনে */ }
+    var r = document.documentElement;
+    r.setAttribute("data-theme", u.theme || "auto"); r.setAttribute("data-size", u.size || "m"); r.setAttribute("data-density", u.density || "n"); r.setAttribute("data-width", u.width || "full");
+    render();
+  }
+  function toggleFullscreen() {
+    var d = document, el = d.documentElement;
+    var on = d.fullscreenElement || d.webkitFullscreenElement;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen, ex = d.exitFullscreen || d.webkitExitFullscreen;
+    if (!req) { var m = $("dr-fsmsg"); if (m) m.innerHTML = "<b>এই ব্রাউজারে ফুল-স্ক্রিন বোতাম নেই।</b> iPhone-এ Safari › Share › Add to Home Screen দিয়ে খুলুন।"; return; }
+    try { var p = on ? ex.call(d) : req.call(el, { navigationUI: "hide" }); if (p && p.catch) p.catch(function () {}); } catch (e) { /* ব্যবহারকারীর স্পর্শ ছাড়া নিষিদ্ধ হতে পারে */ }
+  }
+  ["fullscreenchange", "webkitfullscreenchange"].forEach(function (ev) { document.addEventListener(ev, function () { if (overlay && !openId && section === "settings") render(); }); });
+  function appearanceHtml() {
+    var u = uiPrefs(), th = u.theme || "auto", sz = u.size || "m", de = u.density || "n", wd = u.width || "full";
+    var isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+    function seg(k, cur, opts) { return '<div class="dr-seg">' + opts.map(function (o) { return '<button type="button" data-act="ap" data-k="' + k + '" data-v="' + o[0] + '" class="' + (cur === o[0] ? "on" : "") + '" aria-pressed="' + (cur === o[0]) + '">' + o[1] + "</button>"; }).join("") + "</div>"; }
+    return '<div class="dr-card dr-ap"><h3>চেহারা</h3>' + "<h3>থিম</h3>" + seg("theme", th, [["light", "হালকা"], ["dark", "গাঢ়"], ["auto", "স্বয়ংক্রিয়"]]) +
+      "<h3>লেখার আকার</h3>" + seg("size", sz, [["s", "ছোট"], ["m", "মাঝারি"], ["l", "বড়"]]) +
+      "<h3>তালিকার ঘনত্ব</h3>" + seg("density", de, [["n", "স্বাভাবিক"], ["c", "কমপ্যাক্ট"]]) +
+      "<h3>পর্দার প্রস্থ (বড় পর্দায়)</h3>" + seg("width", wd, [["full", "পূর্ণ পর্দা"], ["phone", "ফোন-কলাম"]]) +
+      '<button type="button" class="btn" data-act="fs" style="width:100%;margin-bottom:6px">' + (isFs ? "ফুল-স্ক্রিন থেকে বের হন" : "ফুল-স্ক্রিন মোডে যান") + '</button><div class="dr-note" id="dr-fsmsg">ব্রাউজারের বার লুকিয়ে সম্পূর্ণ পর্দা পেতে। iPhone-এ (এই বোতাম কাজ করে না): Safari › Share › Add to Home Screen দিয়ে খুললে ফুল-স্ক্রিন অ্যাপ হিসেবে চলবে।</div><div style="height:10px"></div>' +
+      '<div class="dr-note">এই সেটিং শুধু এই ডিভাইস/ব্রাউজারে সংরক্ষিত থাকে।</div></div>';
+  }
+
   function sectionHtml() {
     if (section === "list") return listHtml();
     if (section === "history") return histHtml();
     if (section === "report") return '<div id="dr-monrep">' + monRepInner() + "</div>" + reportHtml() + '<div class="dr-top" style="margin-top:6px"><h2>AI ব্যবহার ও অবস্থা</h2></div>' + statusHtml() + '<div id="dr-nrruns" style="margin-top:16px">' + nrInner("runs") + "</div>";
-    if (section === "settings") return '<div class="dr-top"><h2>Settings</h2></div><div id="dr-nrbox">' + nrInner("settings") + "</div>";
+    if (section === "settings") return '<div class="dr-top"><h2>Settings</h2></div>' + appearanceHtml() + '<div id="dr-nrbox">' + nrInner("settings") + "</div>";
     return homeHtml();
   }
 
@@ -503,12 +654,18 @@
   }
 
   /* ---------- নিউজরুম সেটিং (Worker: /api/ai/newsroom) ---------- */
+  // Worker থেকে আসা উত্তর বৈধ না হলে (খালি {}, পুরোনো Worker, HTML ত্রুটি-পেজ) nr বদলাই না — আগে এতেই nr.config.enabled ভেঙে পুরো পেজ আটকে যেত
+  function nrAccept(r) {
+    if (!r || typeof r !== "object" || !r.config || typeof r.config !== "object") throw new Error("অটো-নিউজ অবস্থা পাওয়া যায়নি — Worker ডিপ্লয়/হালনাগাদ হয়েছে কি?");
+    return r;
+  }
   function nrPill() {
-    if (!nr) return { cls: "p-warn", text: "অবস্থা লোড হচ্ছে…" };
+    if (!nr || !nr.config) return nrErr ? { cls: "p-bad", text: "অটো-নিউজ অবস্থা আনা যায়নি" } : { cls: "p-warn", text: "অবস্থা লোড হচ্ছে…" };
     if (nr.config.enabled === false) return { cls: "p-bad", text: "অটো নিউজ বন্ধ" };
     return nr.config.autoPublish ? { cls: "p-ok", text: "অটো নিউজ চালু" } : { cls: "p-warn", text: "অটো-প্রকাশ বন্ধ — ড্রাফটে যাচ্ছে" };
   }
-  function refreshNr() {
+  function refreshNr() { try { refreshNrInner(); } catch (e) { console.error("[refreshNr]", e); } }
+  function refreshNrInner() {
     var el = $("dr-nrbox");
     if (el) {
       var m0 = $("dr-nrmsg"), mt = m0 ? m0.textContent : "", mc = m0 ? m0.className : "";
@@ -527,7 +684,7 @@
   }
   function loadNr() {
     return callWorker("/api/ai/newsroom", { action: "get" })
-      .then(function (r) { nr = r; nrErr = ""; })
+      .then(function (r) { nr = nrAccept(r); nrErr = ""; })
       .catch(function (e) { nrErr = e.message; })
       .then(refreshNr);
   }
@@ -537,7 +694,7 @@
     body[key] = on;
     setMsg("dr-nrmsg", "সংরক্ষণ হচ্ছে…", "");
     callWorker("/api/ai/newsroom", body)
-      .then(function (r) { nr = r; refreshNr(); setMsg("dr-nrmsg", "✓ সংরক্ষণ হয়েছে", "ok"); })
+      .then(function (r) { nr = nrAccept(r); refreshNr(); setMsg("dr-nrmsg", "✓ সংরক্ষণ হয়েছে", "ok"); })
       .catch(function (e) { refreshNr(); setMsg("dr-nrmsg", "সংরক্ষণ হয়নি: " + e.message, "bad"); });
   }
   function runNr() {
@@ -619,7 +776,7 @@
     body.action = "set";
     setMsg("dr-nrmsg", "সংরক্ষণ হচ্ছে…", "");
     callWorker("/api/ai/newsroom", body)
-      .then(function (r) { nr = r; refreshNr(); setMsg("dr-nrmsg", "✓ সংরক্ষণ হয়েছে", "ok"); })
+      .then(function (r) { nr = nrAccept(r); refreshNr(); setMsg("dr-nrmsg", "✓ সংরক্ষণ হয়েছে", "ok"); })
       .catch(function (e) { refreshNr(); setMsg("dr-nrmsg", "সংরক্ষণ হয়নি: " + e.message, "bad"); });
   }
   function moveTheme(i, d) {
@@ -719,7 +876,7 @@
       '<div class="dr-note" style="padding:8px 16px;background:#fff">পরপর একই ক্যাটাগরি নয় — আগেরটির পরের ক্যাটাগরি আগে; তবে অন্য ক্যাটাগরিতে খুব বড় খবর থাকলে সেটি আগে। পোস্টের ক্যাটাগরি AI সাইটের বিদ্যমান ক্যাটাগরি থেকে নিজে মেলায়।</div>' +
       '<div class="dr-sech">যাচাই ও লেখা</div>' +
       row("বড় মাধ্যম হলে ১টি সূত্রই যথেষ্ট", "Reuters, AP, BBC, NASA, WHO, Nature ইত্যাদির পুরো লেখা পড়া গেলে; না হলে নিচের সংখ্যা লাগে", sw("trustedOne", c.trustedOne !== false)) +
-      row("অন্য ক্ষেত্রে ন্যূনতম সূত্র", "স্বাধীন সংবাদমাধ্যম", sel2("minSources", [[2, "২টি"], [3, "৩টি"]], c.minSources)) +
+      row("ন্যূনতম সূত্র", "১টি = যেকোনো একটি সূত্রই যথেষ্ট (লেখার নিচে সূত্রের নাম যায়; অবস্থা \"আংশিক যাচাই\"); ২-৩টি = স্বাধীন সংবাদমাধ্যম", sel2("minSources", [[1, "১টি (একটি সূত্রই যথেষ্ট)"], [2, "২টি"], [3, "৩টি"]], c.minSources)) +
       row("যাচাই না হলে নিজে মুছুক", "শুধু সংবেদনশীল খবর রিভিউয়ের জন্য থাকে", sw("autoDelete", c.autoDelete !== false)) +
       row("লেখক AI", "শিরোনাম, বিস্তারিত, বিভাগ, সামাজিক পোস্ট", sel2("writer", [["workers", "Workers AI (ব্যর্থ হলে Gemini)"], ["gemini", "Gemini"]], c.writer, true)) +
       (capWarn ? '<div class="dr-note" style="padding:8px 16px;background:#fff">' + capWarn.replace(/^<br>/, "") + "</div>" : "") +
@@ -764,29 +921,44 @@
       '<div><span class="dr-pill st-' + esc(st) + '">' + esc(VERIFY_LABEL[st] || "অযাচাইকৃত") + '</span><span class="dr-pill">' + esc(kindLabel(d)) + "</span>" +
       '<span class="dr-pill gr">সূত্র ' + bn(Number(d.independentSources) || toArr(d.sources).length) + "</span>" + (q != null ? '<span class="dr-pill gr">QA ' + bn(q) + "</span>" : "") + "</div></div>";
   }
+  function activeReady() { return ld.p && ld.r; }
+  function viewReady() { return ld.recent || activeReady(); } // সর্বশেষ এলেই তালিকা দেখাই (অপেক্ষমাণের পূর্ণ তালিকা পরে যোগ হয়)
+  function nTxt(n, ready) { return ready ? bn(n) : (ld.recent && n > 0 ? bn(n) + "+" : "…"); } // পূর্ণ সংখ্যা না এলে "N+"
+  function partialNote() {
+    if (!(ld.recent && !activeReady() && (view === "pending" || view === "held"))) return "";
+    return '<div class="dr-sub">এখন নতুন ড্রাফটগুলো দেখাচ্ছে — বাকি অপেক্ষমাণ/আটকা লোড হচ্ছে…' +
+      (slowHint ? "<br>অনেক সময় নিচ্ছে — Firebase Rules-এ drafts-এর জন্য <b>.indexOn: [\"reviewStatus\", \"createdAt\"]</b> আছে কি দেখুন (না থাকলে প্রতিবার পুরো ডেটাবেস নামে)।" : "") + "</div>";
+  }
+  function skelHtml() { return '<div class="dr-spinwrap" role="status" aria-live="polite"><div class="dr-spin" aria-hidden="true"></div><div class="dr-spintxt">লোড হচ্ছে…</div></div>'; }
+  // খালি-বার্তা শুধু তখনই যখন সত্যিই সব এসেছে: অপেক্ষমাণ/আটকা-র পূর্ণ তালিকা না আসা পর্যন্ত (শুধু সর্বশেষ এসেছে) ভুল করে "কিছু নেই" নয়, লোডিং-স্কেলিটন
+  function emptyHtml() {
+    if (!viewReady()) return skelHtml();
+    if ((view === "pending" || view === "held") && !activeReady()) return skelHtml();
+    return '<div class="dr-empty">এখানে কিছু নেই।</div>';
+  }
   function tabsHtml(withRej, c) {
     // অপেক্ষায়/আটকা সবসময় পুরো সংখ্যা (আলাদা লিসেনার); প্রকাশিত/বাতিল শুধু এ পর্যন্ত লোড-করা — সব লোড না হলে "+"
-    function seg(v, label, n, more) { return '<button type="button" data-act="view" data-v="' + v + '" class="' + (view === v ? "on" : "") + '">' + label + " (" + bn(n) + (more && !noMore ? "+" : "") + ")</button>"; }
+    function seg(v, label, n, more) { return '<button type="button" data-act="view" data-v="' + v + '" class="' + (view === v ? "on" : "") + '">' + label + " (" + nTxt(n, more ? ld.recent : activeReady()) + (more && ld.recent && !noMore ? "+" : "") + ")</button>"; }
     return '<div class="dr-seg">' + seg("pending", "অপেক্ষায়", c.pending) + seg("held", "আটকা", c.held) + seg("published", "প্রকাশিত", c.published, true) + (withRej ? seg("rejected", "বাতিল", c.rejected, true) : "") + "</div>";
   }
   function homeHtml() {
     if (view === "rejected") view = "pending";
     var c = counts(), ids = sortedIds(), show = ids.slice(0, 4);
-    function stat(v, n, label) { return '<button type="button" class="dr-stat" data-act="gotolist" data-v="' + v + '"><i>›</i><b>' + bn(n) + "</b><span>" + label + "</span></button>"; }
-    return '<div id="dr-monhome">' + monHomeInner() + "</div>" + '<div class="dr-stats3">' + stat("published", c.pubToday, "আজ প্রকাশিত") + stat("pending", c.pending, "রিভিউ অপেক্ষায়") + stat("held", c.held, "গেটে আটকা") + "</div>" +
+    function stat(v, n, label, ready) { return '<button type="button" class="dr-stat" data-act="gotolist" data-v="' + v + '"><i>›</i><b>' + nTxt(n, ready) + "</b><span>" + label + "</span></button>"; }
+    return '<div id="dr-monhome">' + monHomeInner() + "</div>" + '<div class="dr-stats3">' + stat("published", c.pubToday, "আজ প্রকাশিত", ld.recent) + stat("pending", c.pending, "রিভিউ অপেক্ষায়", activeReady()) + stat("held", c.held, "গেটে আটকা", activeReady()) + "</div>" +
       '<div class="dr-sub">সংখ্যায় চাপ দিলে আলাদা পেজ খুলবে</div>' +
-      tabsHtml(false, c) + '<div class="msg" id="dr-runmsg"></div>' +
-      (show.length ? '<div class="dr-grid">' + show.map(itemHtml).join("") + "</div>" : '<div class="dr-empty">এখানে কিছু নেই।</div>') +
+      tabsHtml(false, c) + partialNote() + '<div class="msg" id="dr-runmsg"></div>' +
+      (show.length ? '<div class="dr-grid">' + show.map(itemHtml).join("") + "</div>" : emptyHtml()) +
       (ids.length ? '<button type="button" class="dr-more" data-act="gotolist" data-v="' + view + '">সব দেখুন (' + bn(ids.length) + ") ›</button>" : "");
   }
   function listHtml() {
     var c = counts(), ids = sortedIds();
     var titles = { pending: "রিভিউ অপেক্ষায়", held: "গেটে আটকা", published: "প্রকাশিত", rejected: "বাতিল" };
-    return '<div class="dr-top"><button type="button" class="btn ghost small" data-act="gotohome">‹ Home</button><h2>' + titles[view] + " — সব " + bn(ids.length) + "টি</h2></div>" +
-      tabsHtml(true, c) + bulkHtml() + '<div class="msg" id="dr-runmsg"></div>' +
+    return '<div class="dr-top"><button type="button" class="btn ghost small" data-act="gotohome">‹ Home</button><h2>' + titles[view] + (viewReady() ? " — সব " + bn(ids.length) + "টি" : " — লোড হচ্ছে…") + "</h2></div>" +
+      tabsHtml(true, c) + partialNote() + bulkHtml() + '<div class="msg" id="dr-runmsg"></div>' +
       (activeCapped ? '<div class="dr-note bad" style="margin:8px 0">অপেক্ষমাণ/আটকা ড্রাফট ৫০০টির বেশি — সবচেয়ে নতুন ৫০০টি দেখানো হচ্ছে। পুরোনোগুলো আগে নিষ্পত্তি করুন।</div>' : "") +
-      (ids.length ? '<div class="dr-grid">' + ids.map(itemHtml).join("") + "</div>" : '<div class="dr-empty">এখানে কিছু নেই।</div>') +
-      (noMore ? "" : '<button type="button" class="dr-more" data-act="moredrafts"' + (loadingMore ? " disabled" : "") + ">" + (loadingMore ? "লোড হচ্ছে…" : "আরও পুরোনো ড্রাফট লোড করুন") + '</button><div class="dr-sub">অপেক্ষমাণ ও আটকা ড্রাফট সবসময় পুরোটাই লোড থাকে; এটি প্রকাশিত/বাতিল-সহ পুরোনো ড্রাফটের জন্য।</div>');
+      (ids.length ? '<div class="dr-grid">' + ids.map(itemHtml).join("") + "</div>" : emptyHtml()) +
+      (noMore || !ld.recent ? "" : '<button type="button" class="dr-more" data-act="moredrafts"' + (loadingMore ? " disabled" : "") + ">" + (loadingMore ? "লোড হচ্ছে…" : "আরও পুরোনো ড্রাফট লোড করুন") + '</button><div class="dr-sub">অপেক্ষমাণ ও আটকা ড্রাফট সবসময় পুরোটাই লোড থাকে; এটি প্রকাশিত/বাতিল-সহ পুরোনো ড্রাফটের জন্য।</div>');
   }
 
   function reportHtml() {
@@ -936,7 +1108,7 @@
     items.push([st === "verified", "যাচাই-স্ট্যাটাস: " + (VERIFY_LABEL[st] || st)]);
     var need = Number(d.needSources) || (d.auto ? 3 : 2); // Worker যা দরকার ধরেছে (বড় মাধ্যম হলে ১)
     var who = toArr(d.independence && d.independence.groups).map(function (g) { return (toArr(g.names)[0] || g.origin) + (g.read ? "" : " (শুধু শিরোনাম)"); }).join(", "); // কোডে নির্ধারিত মূল-উৎসের পরিচয়
-    items.push([ind >= need, "স্বাধীন মূল-উৎস " + bn(ind) + "টি (ন্যূনতম " + bn(need) + "টি" + (need === 1 ? " — বড় সংবাদমাধ্যম" : "") + ")" + (who ? " — " + who : "")]);
+    items.push([ind >= need, "স্বাধীন মূল-উৎস " + bn(ind) + "টি (ন্যূনতম " + bn(need) + "টি" + (need === 1 ? " — একটি সূত্রই যথেষ্ট" : "") + ")" + (who ? " — " + who : "")]);
     items.push([toArr(d.warnings).length === 0, "সূত্রে পরস্পরবিরোধী তথ্য নেই"]);
     if (d.auto) {
       items.push([!has("সংবেদনশীল"), "সংবেদনশীল বিষয় নয়"]);
@@ -1024,17 +1196,26 @@
   var WORKER_BASE = "https://ar-news.abdulrohimrire019.workers.dev";
 
   function callWorker(path, body) {
+    // অবস্থা/সেটিং-এর মতো ছোট কল আটকে থাকলে ২০ সেকেন্ডে ত্রুটি; রিপোর্ট/নিউজরুম-রান/ছবি লম্বা কাজ, তাই সময়-সীমা নেই
+    var quick = path === "/api/ai/status" || (path === "/api/ai/newsroom" && body && (body.action === "get" || body.action === "set"));
+    var ctl = quick && window.AbortController ? new AbortController() : null;
+    var tm = ctl ? setTimeout(function () { ctl.abort(); }, 20000) : null;
     return getToken().then(function (token) {
       return fetch(WORKER_BASE + path, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: "Bearer " + token },
         body: JSON.stringify(body || {}),
+        signal: ctl ? ctl.signal : undefined,
       });
     }).then(function (res) {
+      clearTimeout(tm);
       return res.json().catch(function () { return {}; }).then(function (data) {
         if (!res.ok) throw new Error(data.error || "সার্ভার ত্রুটি " + res.status);
         return data;
       });
+    }, function (e) {
+      clearTimeout(tm);
+      throw e && e.name === "AbortError" ? new Error("সার্ভার সাড়া দিচ্ছে না (২০ সেকেন্ড) — পরে আবার চেষ্টা করুন") : e;
     });
   }
   // ImgBB key এখন Worker-এ (/api/ai/upload); ব্রাউজারে কোনো key নেই
@@ -1560,6 +1741,8 @@
       if (section === "report") { loadStatus(); loadNr(); }
       if (section === "settings") loadNr();
     }
+    else if (act === "fs") { toggleFullscreen(); }
+    else if (act === "ap") { setAppearance(el.getAttribute("data-k"), el.getAttribute("data-v")); }
     else if (act === "moredrafts") { loadMore(); }
     else if (act === "reloadlisteners") { restartListeners(); }
     else if (act === "view") { view = el.getAttribute("data-v"); render(); }
@@ -1582,23 +1765,32 @@
     else if (act === "delreview") bulkDelete("review");
   }
 
+  /* ---------- ত্রুটি-অবস্থা (মাঝখানে, পেশাদার) ---------- */
+  function errState(title, text) {
+    return '<div class="dr-errstate" role="alert"><div class="dr-erricon" aria-hidden="true">!</div><div class="dr-errtitle">' + title + '</div><div class="dr-errtext">' + text + '</div>' +
+      '<button type="button" class="btn" onclick="location.reload()">আবার চেষ্টা করুন</button></div>';
+  }
+  function errPage(title, text) { return '<div class="dr-wrap"><div class="dr-app"><div class="dr-hd"><b>AR নিউজরুম</b></div><div class="dr-content" style="display:flex">' + errState(title, text) + "</div></div></div>"; }
+
   /* ---------- শুরু ---------- */
   var auth = window.auth;
   if (!auth || !window.rtdb) {
-    $("ar-drafts-overlay").innerHTML = '<div class="dr-empty bad">Firebase সংযোগ পাওয়া যায়নি — config.js ঠিকভাবে লোড হয়েছে কিনা দেখুন।</div>';
+    $("ar-drafts-overlay").innerHTML = errPage("সংযোগ সমস্যা", "Firebase সংযোগ পাওয়া যায়নি — config.js ঠিকভাবে লোড হয়েছে কিনা দেখুন।");
     return;
   }
 
   /* ---------- ড্রাফট লোড: সক্রিয়গুলো সম্পূর্ণ, বাকিগুলো পেজ করে ---------- */
-  var PAGE = 100, ACTIVE_CAP = 500;
-  var activeP = {}, activeR = {}, recentDrafts = {}, olderDrafts = {}, extraDrafts = {};
+  var PAGE = 100, RECENT_N = 20, ACTIVE_CAP = 500; // প্রথম পর্দায় সর্বশেষ ২০টি (চাবি-ক্রমে, ইনডেক্স লাগে না); পরের পেজ ১০০টি করে
+  var slowHint = false;
+  var ld = { p: false, r: false, recent: false }; // কোন লিসেনারের প্রথম ডেটা এসেছে (এর আগে "০"/"কিছু নেই" দেখানো ভুল)
+  var activeKick = null, listenGen = 0, bgStarted = false;
+  var activeP = {}, activeR = {}, headP = {}, headR = {}, recentDrafts = {}, olderDrafts = {}, extraDrafts = {};
+  var HEAD_N = 30; // অপেক্ষমাণ/আটকার সর্বশেষ ৩০টি আগে আনি (দ্রুত প্রথম পর্দা); বেশি হলে তবেই পূর্ণ লিসেনার
   var recentOldest = null, olderOldest = null, noMore = false, loadingMore = false, pagesLoaded = false, activeCapped = false;
+  // id (= সময়-ভিত্তিক base36 + র‍্যান্ডম) ক্রমে সবচেয়ে পুরোনোটি — Firebase চাবির ক্রম (orderByKey) = তৈরির ক্রম, তাই কোনো .indexOn লাগে না
   function oldestOf(map) {
     var best = null;
-    Object.keys(map).forEach(function (id) {
-      var t = Number(map[id].createdAt) || 0;
-      if (!best || t < best.t || (t === best.t && id < best.id)) best = { t: t, id: id };
-    });
+    Object.keys(map).forEach(function (id) { if (!best || id < best.id) best = { id: id }; });
     return best;
   }
   // অগ্রাধিকার: সক্রিয় (লাইভ) > সর্বশেষ পেজ (লাইভ) > এককভাবে-আনা > পুরোনো পেজ (একবারে আনা — অপেক্ষমাণ অবস্থা বাসি হতে পারে, তাই বাদ)
@@ -1607,11 +1799,19 @@
     Object.keys(olderDrafts).forEach(function (id) { if (!isPending(olderDrafts[id])) m[id] = olderDrafts[id]; });
     Object.keys(extraDrafts).forEach(function (id) { m[id] = extraDrafts[id]; });
     Object.keys(recentDrafts).forEach(function (id) { m[id] = recentDrafts[id]; });
+    Object.keys(headR).forEach(function (id) { m[id] = headR[id]; });
+    Object.keys(headP).forEach(function (id) { m[id] = headP[id]; });
     Object.keys(activeR).forEach(function (id) { m[id] = activeR[id]; });
     Object.keys(activeP).forEach(function (id) { m[id] = activeP[id]; });
     drafts = m;
   }
+  // Worker-এর ধীর কল (AI-অবস্থা, নিউজরুম) তালিকার ডেটার সাথে ব্যান্ডউইথ ভাগাভাগি না করে, তালিকা এলে পরে চলে
+  function startBackground() { if (bgStarted) return; bgStarted = true; loadStatus(); loadNr(); }
   function afterChange() {
+    if (ld.recent) {
+      startBackground();
+      if (activeKick) { var k = activeKick; activeKick = null; k(); } // প্রথম পর্দার তালিকা এসে গেলে তবেই অপেক্ষমাণ/আটকার পূর্ণ লিসেনার (ইনডেক্স না থাকলে এগুলো ভারী)
+    }
     rebuild();
     updateBadge();
     openPending(); // নতুন রিপোর্টের ড্রাফট এসে গেলে সরাসরি খোলে
@@ -1620,11 +1820,11 @@
   function loadMore() {
     if (loadingMore || noMore) return;
     var o = olderOldest, r = recentOldest;
-    var cur = o && r ? (o.t < r.t || (o.t === r.t && o.id < r.id) ? o : r) : (o || r);
+    var cur = o && r ? (o.id < r.id ? o : r) : (o || r);
     if (!cur) return;
     loadingMore = true;
     render();
-    window.rtdb.ref("drafts").orderByChild("createdAt").endAt(cur.t, cur.id).limitToLast(PAGE + 1).once("value")
+    window.rtdb.ref("drafts").orderByKey().endAt(cur.id).limitToLast(PAGE + 1).once("value")
       .then(function (snap) {
         var v = snap.val() || {};
         Object.keys(v).forEach(function (id) { if (id !== cur.id) olderDrafts[id] = v[id]; });
@@ -1660,7 +1860,7 @@
   function hideConn() { if (connEl) connEl.hidden = true; }
   function showLoadError() {
     var w = $("dr-wrap");
-    if (w) w.innerHTML = '<div class="dr-empty bad">ড্রাফট লোড করা যায়নি। Firebase Rules ও .indexOn (reviewStatus, createdAt) পরীক্ষা করুন।<br><button type="button" class="btn small" data-act="reloadlisteners" style="margin-top:10px">আবার চেষ্টা করুন</button></div>';
+    if (w) w.innerHTML = '<div class="dr-app"><div class="dr-hd"><b>AR নিউজরুম</b></div><div class="dr-content" style="display:flex"><div class="dr-errstate" role="alert"><div class="dr-erricon" aria-hidden="true">!</div><div class="dr-errtitle">ড্রাফট লোড করা যায়নি</div><div class="dr-errtext">Firebase Rules ও .indexOn (reviewStatus, createdAt) পরীক্ষা করুন।</div><button type="button" class="btn" data-act="reloadlisteners">আবার চেষ্টা করুন</button></div></div></div>';
     showConn("ড্রাফট সংযোগ ব্যর্থ");
   }
 
@@ -1669,6 +1869,7 @@
     function attach() {
       if (e.dead) return;
       e.cb = q.on("value", function (snap) {
+        if (e.dead) return; // বন্ধ-করা লিসেনারের দেরিতে-আসা ইভেন্ট (সাইন-আউট/ব্যবহারকারী বদলের পর) উপেক্ষা
         if (e.retries) { e.retries = 0; hideConn(); }
         onVal(snap);
       }, function (err) {
@@ -1698,10 +1899,12 @@
     clearTimeout(offTimer);
     hideConn();
     started = false;
+    listenGen++; activeKick = null; // বাতিল-করা সেশনের দেরিতে-চলা টাইমার কিছু শুরু করবে না
   }
   function resetData() {
-    activeP = {}; activeR = {}; recentDrafts = {}; olderDrafts = {}; extraDrafts = {};
+    activeP = {}; activeR = {}; headP = {}; headR = {}; recentDrafts = {}; olderDrafts = {}; extraDrafts = {};
     recentOldest = null; olderOldest = null; noMore = false; pagesLoaded = false; loadingMore = false; activeCapped = false;
+    ld = { p: false, r: false, recent: false }; bgStarted = false; slowHint = false;
     openId = null;
     rebuild();
     updateBadge();
@@ -1715,37 +1918,86 @@
       if (snap.val() === false) offTimer = setTimeout(function () { showConn("অফলাইন — সংযোগ ফিরলে নিজে হালনাগাদ হবে"); }, 2500);
       else hideConn();
     });
-    // ১) অপেক্ষমাণ ও আটকা ড্রাফট সবসময় পুরোটা (১০০টির সীমায় পুরোনো অপেক্ষমাণ হারায় না; সংখ্যাও এখান থেকেই)
-    function listenActive(status, set) {
-      listen("active:" + status, window.rtdb.ref("drafts").orderByChild("reviewStatus").equalTo(status).limitToLast(ACTIVE_CAP), function (snap) {
-        set(snap.val() || {});
-        activeCapped = Object.keys(activeP).length >= ACTIVE_CAP || Object.keys(activeR).length >= ACTIVE_CAP;
+    // WebSocket-এ উত্তর সারিতে আসে — তাই আগে ছোট ও ইনডেক্স-নিরপেক্ষ "সর্বশেষ" (চাবি-ক্রমে), তারপর ভারী হতে পারা "সক্রিয়" লিসেনার।
+    // ১) সর্বশেষ RECENT_N (লাইভ): প্রথম পর্দা এর থেকেই আঁকা হয়
+    var gen = ++listenGen, activeStarted = false;
+    // ২) অপেক্ষমাণ ও আটকা ড্রাফট সবসময় পুরোটা (১০০টির সীমায় পুরোনো অপেক্ষমাণ হারায় না; সংখ্যাও এখান থেকেই) — .indexOn "reviewStatus" থাকলে হালকা
+    function dropEntry(e) {
+      e.dead = true; clearTimeout(e.timer);
+      if (e.cb) { try { e.q.off("value", e.cb); } catch (x) { /* ignore */ } }
+      var i = listeners.indexOf(e); if (i >= 0) listeners.splice(i, 1);
+    }
+    // প্রতিটি অবস্থার জন্য: আগে সর্বশেষ HEAD_N (ছোট, দ্রুত)। ৩০টির কম হলে সেটাই পূর্ণ তালিকা (flag = পূর্ণ এসেছে)।
+    // ৩০ বা বেশি হলে পূর্ণ লিসেনার (সর্বোচ্চ ACTIVE_CAP) শুরু হয় — সেটা এলে head বাদ।
+    function listenActive(status, setFull, setHead, flag) {
+      var base = window.rtdb.ref("drafts").orderByChild("reviewStatus").equalTo(status);
+      var headEntry = null, fullEntry = null;
+      function startFull() {
+        if (fullEntry) return;
+        ld[flag] = false; // পূর্ণ সংখ্যা এখনো আসেনি → "N+"
+        fullEntry = listen("active:" + status, window.rtdb.ref("drafts").orderByChild("reviewStatus").equalTo(status).limitToLast(ACTIVE_CAP), function (snap) {
+          setFull(snap.val() || {});
+          ld[flag] = true;
+          if (headEntry) { dropEntry(headEntry); headEntry = null; setHead({}); }
+          activeCapped = Object.keys(activeP).length >= ACTIVE_CAP || Object.keys(activeR).length >= ACTIVE_CAP;
+          afterChange();
+        });
+      }
+      headEntry = listen("head:" + status, base.limitToLast(HEAD_N), function (snap) {
+        var v = snap.val() || {};
+        setHead(v);
+        if (Object.keys(v).length >= HEAD_N) startFull();
+        else if (!fullEntry) ld[flag] = true; // ৩০-এর কম = এটাই সম্পূর্ণ
         afterChange();
       });
     }
-    listenActive("pending_review", function (v) { activeP = v; });
-    listenActive("review_required", function (v) { activeR = v; });
-    // ২) সর্বশেষ পেজ (লাইভ); পুরোনো পেজ বাটনে চাপলে loadMore()
-    listen("recent", window.rtdb.ref("drafts").orderByChild("createdAt").limitToLast(PAGE), function (snap) {
+    function startActive() {
+      if (activeStarted || gen !== listenGen || !started) return;
+      activeStarted = true;
+      activeKick = null;
+      listenActive("pending_review", function (v) { activeP = v; }, function (v) { headP = v; }, "p");
+      listenActive("review_required", function (v) { activeR = v; }, function (v) { headR = v; }, "r");
+    }
+    activeKick = startActive;
+    listen("recent", window.rtdb.ref("drafts").orderByKey().limitToLast(RECENT_N), function (snap) {
       recentDrafts = snap.val() || {};
+      ld.recent = true;
       recentOldest = oldestOf(recentDrafts);
-      if (!pagesLoaded) noMore = Object.keys(recentDrafts).length < PAGE;
+      if (!pagesLoaded) noMore = Object.keys(recentDrafts).length < RECENT_N;
       afterChange();
     });
+    setTimeout(startActive, 4000); // সর্বশেষ ধীর হলেও সক্রিয় লিসেনার শেষ পর্যন্ত শুরু হবে
+    setTimeout(function () { if (gen === listenGen && started && !activeReady()) { slowHint = true; if (overlay && !openId) render(); } }, 10000);
   }
   function restartListeners() { stopListeners(); startListeners(); }
 
+  // "লোড হচ্ছে..." চিরকাল আটকে থাকা ঠেকাতে: ১৫ সেকেন্ডে সাইন-ইন/অ্যাডমিন-যাচাই না হলে কারণসহ বার্তা ও "আবার চেষ্টা"
+  function showStuck(msg) {
+    var box = $("dr-wrap") || $("ar-drafts-overlay");
+    if (!box) return;
+    box.innerHTML = '<div class="dr-empty bad"></div>';
+    var d = box.firstChild;
+    d.appendChild(document.createTextNode(msg));
+    d.appendChild(document.createElement("br"));
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "btn small"; b.style.marginTop = "10px"; b.textContent = "আবার চেষ্টা করুন";
+    b.addEventListener("click", function () { window.location.reload(); });
+    d.appendChild(b);
+  }
+  var bootTimer = setTimeout(function () {
+    if (!overlayOpened) showStuck("লগইন বা অ্যাডমিন-যাচাই শেষ হচ্ছে না — ইন্টারনেট ও লগইন অবস্থা পরীক্ষা করুন।");
+  }, 15000);
   auth.onAuthStateChanged(async function (u) {
     var seq = ++authSeq; // এই ইভেন্টের ক্রম; মাঝপথে নতুন ইভেন্ট এলে এটি বাসি
     if (!u) { stopListeners(); resetData(); currentUid = null; window.location.replace("./index.html"); return; }
     if (started && currentUid === u.uid) { user = u; return; } // একই ব্যবহারকারীর পুনরায় ইভেন্ট (টোকেন/পুনঃসংযোগ): ডুপ্লিকেট নয়
     var ok = false;
     try {
-      ok = await window.isAdmin(u);
+      ok = await Promise.race([window.isAdmin(u), new Promise(function (_, rej) { setTimeout(function () { rej(new Error("সময় শেষ")); }, 15000); })]);
     } catch (err) {
       if (seq !== authSeq) return;
       console.error("Admin verification error:", err);
-      $("ar-drafts-overlay").innerHTML = '<div class="dr-empty bad">অ্যাডমিন অনুমতি যাচাই করা যায়নি। Firebase Rules পরীক্ষা করুন।</div>';
+      showStuck("অ্যাডমিন অনুমতি যাচাই করা যায়নি (" + ((err && err.message) || "ত্রুটি") + ") — ইন্টারনেট ও Firebase Rules পরীক্ষা করুন।");
       return;
     }
     if (seq !== authSeq) return; // যাচাই চলার সময় নতুন auth-ইভেন্ট এসেছে — সেটিই সামলাবে
@@ -1759,12 +2011,12 @@
     if (started && currentUid !== u.uid) { stopListeners(); resetData(); } // ব্যবহারকারী বদলেছে: আগের ডেটা/লিসেনার নয়
     user = u;
     currentUid = u.uid;
-    if (!overlayOpened) { overlayOpened = true; openOverlay(); }
+    if (!overlayOpened) { overlayOpened = true; clearTimeout(bootTimer); openOverlay(); }
     startListeners();
   });
   window.addEventListener("pagehide", stopListeners); // পেজ ছাড়লে/ব্যাক-ফরওয়ার্ড ক্যাশে গেলে সংযোগ ছাড়ি
   window.addEventListener("pageshow", function (ev) { if (ev.persisted && user && !started) startListeners(); });
-})();
+});
   </script>
 </body>
 </html>

@@ -968,8 +968,10 @@ const makeSlug = (s, id) =>
 
 // লেখার মতো যথেষ্ট প্রমাণ আছে কি না
 // independentSources এখন কোডে গোনা স্বাধীন মূল-উৎস (একই outlet/সংবাদ-সংস্থার কপি একটি); enough-এ আলাদা মূল-উৎসের পুরো লেখা পড়ার শর্ত আছে
-const hasEnoughEvidence = (v) =>
-  v.enough && (v.verdict === "verified" || v.verdict === "partially_verified") && (v.primarySource || v.independentSources >= 2);
+// min = ন্যূনতম স্বাধীন মূল-উৎস (ম্যানুয়ালে REPORT_MIN_SOURCES, ডিফল্ট ১)
+const reportMin = (env) => ([1, 2, 3].includes(Number(env.REPORT_MIN_SOURCES)) ? Number(env.REPORT_MIN_SOURCES) : 1);
+const hasEnoughEvidence = (v, min = 2) =>
+  v.enough && (v.verdict === "verified" || v.verdict === "partially_verified") && (v.primarySource || v.independentSources >= min);
 
 const reviewReason = (v) =>
   v.verdict === "false_misleading"
@@ -1004,6 +1006,7 @@ const cleanTitles = (a) =>
 async function researchReport(env, topic, categories, preferred, signal, evd, extraText, aiOpts = {}) {
   const socialRule = aiOpts.social5 ? "socialPost ৪-৫ লাইনের (প্রতিটি লাইন আলাদা, শেষ লাইনে ২-৩টি হ্যাশট্যাগ), মোট ৪০০ অক্ষরের মধ্যে, শুধু যাচাইকৃত তথ্য" : "socialPost ২৬০ অক্ষরের মধ্যে";
   const intlRule = aiOpts.intl ? " আন্তর্জাতিক সংবাদ: ঘটনা কবে ঘটেছে তা eventDate-এ দাও (YYYY-MM-DD; সূত্রে না থাকলে \"\"); ঘটনার তারিখ ও সূত্রের প্রকাশের তারিখ আলাদা হলে লেখায় স্পষ্ট করে বলো। content-এ একটি অনুচ্ছেদে ঘটনার প্রয়োজনীয় প্রেক্ষাপট ও ব্যাখ্যা দাও (সূত্রে থাকা তথ্য থেকেই)। বিদেশি সংবাদমাধ্যমের লেখা অনুবাদ বা কপি নয়।" : "";
+  const singleRule = aiOpts.singleOk ? "- একটিমাত্র সূত্রের পুরো লেখা থাকলেও enough: true দিতে পারো, যদি মূল দাবিগুলো সেই সূত্রের লেখায় স্পষ্ট থাকে; তখন verdict সর্বোচ্চ partially_verified দাও, সূত্রের বাইরে কোনো তথ্য যোগ করবে না এবং যা সূত্র নিজে 'দাবি' বা 'জানিয়েছে' বলে — লেখায় সেভাবেই আরোপ করো (সূত্রের নাম content-এ নয়, আমরা নিচে আলাদা যোগ করব)।\n" : "";
   const noSrcRule = aiOpts.social5 ? "content-এর ভেতরে কোনো তথ্যসূত্র, উৎস-তালিকা, লিংক, [১]-জাতীয় চিহ্ন বা 'সূত্র:' লাইন লিখবে না (সূত্র শুধু claims-এ থাকবে)।" : "";
   const prompt =
     `আজকের তারিখ: ${dhakaDate()}। তুমি একজন কঠোর ফ্যাক্ট-চেকার এবং অভিজ্ঞ পেশাদার বাংলা সংবাদ-সম্পাদক।\n` +
@@ -1015,7 +1018,7 @@ async function researchReport(env, topic, categories, preferred, signal, evd, ex
     `- প্রমাণ ছাড়া কোনো দাবিকে verified বলবে না। নিজের আত্মবিশ্বাস বা স্কোরকে প্রমাণ ধরবে না।\n` +
     `- একই মূল সূত্র/সংবাদ সংস্থা থেকে নেওয়া একাধিক খবরকে একটি উৎস গণনা করো (স্বাধীন নয়)।\n` +
     `- কোনো উৎস বিরোধিতা করলে conflicts-এ লেখো। যা নিশ্চিত নয় তা uncertainties-এ লেখো।\n` +
-    `- primarySource সবসময় false। enough: true শুধু তখনই, যখন লেখার মতো যথেষ্ট প্রমাণ আছে।\n` +
+    `- primarySource সবসময় false। enough: true শুধু তখনই, যখন লেখার মতো যথেষ্ট প্রমাণ আছে।\n` + singleRule +
     `- claims সর্বোচ্চ ৮টি; মূল ঘটনার ১-৩টি দাবিতে core:true দাও। প্রতিটি দাবির support-এ { "n": সূত্রের নম্বর (উপরের [ ]-এর ভেতরের), "quote": ওই সূত্রের লেখা/শিরোনাম থেকে হুবহু কপি করা ৮-২৫ শব্দের অংশ } দাও — অনুবাদ বা সারাংশ নয়, সূত্রের নিজের ভাষায়। হুবহু উদ্ধৃতি দিতে না পারলে দাবিটি verified বলবে না। কোড এই উদ্ধৃতি সূত্রের লেখার সাথে মিলিয়ে দেখবে; না মিললে দাবির অবস্থা নামিয়ে দেওয়া হবে। contradictedBy-তে শুধু বিরোধী সূত্রের নম্বর দাও। coreEvent-এ মূল ঘটনা (কী, কে, কোথায়, কবে) সংক্ষেপে দাও।\n` +
     `- report.summary ৩-৪ বাক্য; keyFindings ৩-৮টি যাচাই-করা পয়েন্ট; background সংক্ষিপ্ত প্রেক্ষাপট; unclear = যা এখনো স্পষ্ট নয়।\n` +
     `- titleOptions: ৩-৫টি পেশাদার শিরোনাম (প্রতিটি ১২০ অক্ষরের মধ্যে, তথ্যভিত্তিক, ক্লিকবেইট নয়); why-তে এক বাক্যে কেন ভালো। title হবে এদের মধ্যে সেরাটি।\n\n` +
@@ -1062,6 +1065,8 @@ async function researchReport(env, topic, categories, preferred, signal, evd, ex
   const anyCore = claims.some((c) => c.core && c.foundOrigins >= 1);
   if (verdict === "verified" && !grounding.coreGrounded) verdict = anyCore ? "partially_verified" : "unverified";
   else if (verdict === "partially_verified" && !anyCore) verdict = "unverified";
+  // সত্যনিষ্ঠ লেবেল: একটিমাত্র মূল-উৎস হলে "verified" নয় — "partially_verified" (একক-সূত্রভিত্তিক)
+  if (verdict === "verified" && ((evd.independence && evd.independence.origins) || 0) < 2) verdict = "partially_verified";
   const ce = r.coreEvent || {};
   return {
     verdict,
@@ -1070,6 +1075,7 @@ async function researchReport(env, topic, categories, preferred, signal, evd, ex
     grounding,
     enough: r.enough === true && (
       ((evd.independence && evd.independence.readOrigins) || 0) >= 2 || // দুটি আলাদা মূল-উৎসের পুরো লেখা পড়া (একই সংস্থার দুই কপি নয়)
+      (aiOpts.singleOk === true && ((evd.independence && evd.independence.readOrigins) || 0) >= 1) || // একক-সূত্র মোড: যেকোনো একটি সূত্রের পুরো লেখা পড়া গেলেই
       String(extraText || "").length >= 400 ||
       // নিউজরুমে trustedOne চালু থাকলে বড়/নির্ভরযোগ্য মাধ্যমের ১টি পুরো পেজই যথেষ্ট (outlet-নাম/লিংক দিয়ে মেলানো, শিরোনামের লেখা দিয়ে নয়)
       (aiOpts.trustedOne === true && evd.pages.some((pg) => nrIsTrusted(pg)))
@@ -1227,13 +1233,13 @@ async function createReportCore(env, topic, input) {
   extraText = extraText.trim().slice(0, 12000);
   const found = await findNews(topic);
   const evd = await gatherEvidence(found, 4);
-  if (evd.headlines.length < 2 && extraText.length < 200) {
+  if (evd.headlines.length < (reportMin(env) === 1 ? 1 : 2) && extraText.length < 200) {
     throw new Error(`এই বিষয়ে যথেষ্ট সূত্র পাওয়া যায়নি (খুঁজে পাওয়া: ${evd.headlines.length}টি) — নিউজের লিংক বা তথ্য সাথে দিন`);
   }
 
   let v;
   try {
-    v = await researchReport(env, topic, categories, preferred, AbortSignal.timeout(mins * 60000), evd, extraText);
+    v = await researchReport(env, topic, categories, preferred, AbortSignal.timeout(mins * 60000), evd, extraText, { singleOk: reportMin(env) === 1 });
   } catch (e) {
     if (e && (e.name === "TimeoutError" || e.name === "AbortError")) {
       throw new Error(`নির্ধারিত সময় (${mins} মিনিট) শেষ হয়ে গেছে — আবার চেষ্টা করুন`);
@@ -1243,11 +1249,12 @@ async function createReportCore(env, topic, input) {
 
   // ৪) ড্রাফট সংরক্ষণ (অ্যাডমিন রিভিউয়ের জন্য)
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const enough = hasEnoughEvidence(v) && v.content;
+  const enough = hasEnoughEvidence(v, reportMin(env)) && v.content;
+  if (enough) v.content = withSourceLine(v.content, v); // লেখার নিচে সূত্রের নাম
   const base = {
     topic,
     sources: v.sources,
-    needSources: 2,
+    needSources: reportMin(env),
     independence: v.independence || null,
     coreEvent: v.coreEvent || null,
     grounding: v.grounding || null,
@@ -1509,6 +1516,7 @@ function nrIsTrusted(s) {
 
 // গেটে দরকারি ন্যূনতম স্বাধীন সূত্র: বড়/নির্ভরযোগ্য মাধ্যমের পুরো লেখা পড়া গেলে ১টি, নইলে সেটিং (২ বা ৩)
 function nrNeedSources(cfg, v) {
+  if (cfg.minSources === 1) return 1; // একক-সূত্র মোড: যেকোনো একটি সূত্রই যথেষ্ট (দাবির উদ্ধৃতি সেই সূত্রের লেখায় মিলতে হবে)
   const trusted = cfg.trustedOne && (v.sources || []).some((s) => s.read && nrIsTrusted(s));
   return trusted ? 1 : cfg.minSources;
 }
@@ -1534,7 +1542,7 @@ function nrCfg(raw, env) {
     startMin, endMin,
     intervalHours: pick(c.intervalHours, [1, 2], 1),
     dailyMax: pick(c.dailyMax, [4, 8, 12, 16, 24], 16),
-    minSources: pick(c.minSources, [2, 3], Number(env.MIN_SOURCES || 3) === 2 ? 2 : 3),
+    minSources: pick(c.minSources, [1, 2, 3], [1, 2, 3].includes(Number(env.MIN_SOURCES)) ? Number(env.MIN_SOURCES) : 1), // ১ = যেকোনো একটি সূত্রই যথেষ্ট
     writer: c.writer === "gemini" ? "gemini" : "workers",
     themes,
   };
@@ -1563,7 +1571,7 @@ function nrThemeOrder(cfg, rot) {
   const start = i >= 0 ? (i + 1) % list.length : 0;
   return [...list.slice(start), ...list.slice(0, start)];
 }
-const nrAiOpts = (cfg, env) => ({ prefer: cfg.writer === "workers" && env.AI && env.AI_MODEL ? "workers" : "gemini", social5: true, intl: true, trustedOne: cfg.trustedOne === true });
+const nrAiOpts = (cfg, env) => ({ prefer: cfg.writer === "workers" && env.AI && env.AI_MODEL ? "workers" : "gemini", social5: true, intl: true, trustedOne: cfg.trustedOne === true, singleOk: cfg.minSources === 1 });
 
 // লেখার ভেতর থেকে তথ্যসূত্র/লিংক/[১] চিহ্ন সরানো (সূত্র আলাদা ক্ষেত্রে থাকে, লেখায় নয়)
 function nrCleanContent(text) {
@@ -1624,12 +1632,32 @@ async function nrEditorQA(env, v, evd) {
   };
 }
 
+// ---------- লেখার নিচে "সূত্র: …" ----------
+// যে সংবাদমাধ্যম থেকে তথ্য নেওয়া হয়েছে তাদের নাম: আগে যেসব সূত্রের উদ্ধৃতি কোডে মিলেছে, না হলে যাদের পুরো লেখা পড়া হয়েছে, না হলে প্রথম সূত্র
+function nrSourceNames(v) {
+  const names = [];
+  const add = (n) => { n = String(n || "").trim().slice(0, 60); if (n && !names.includes(n)) names.push(n); };
+  for (const c of v.claims || []) for (const sp of c.support || []) if (sp.found) add(sp.name);
+  if (!names.length) for (const x of v.sources || []) if (x.read) add(x.name);
+  if (!names.length) for (const x of (v.sources || []).slice(0, 2)) add(x.name);
+  return names.slice(0, 6);
+}
+function withSourceLine(content, v) {
+  const body = String(content || "").replace(/\n+\s*সূত্র\s*[:：][^\n]*$/, "").trimEnd(); // AI নিজে লিখে ফেললে বাদ দিয়ে আমাদেরটি
+  const names = nrSourceNames(v);
+  if (!body || !names.length) return body;
+  const origins = (v.independence && v.independence.origins) || names.length;
+  return `${body}\n\nসূত্র: ${names.join(", ")}` + (origins < 2 ? " (একটি সূত্রের ভিত্তিতে প্রস্তুত)" : "");
+}
+
 // ধাপ ৩: কোড-নির্ধারিত গেট — ফাঁকা তালিকা = সব পাস
 function nrGate(env, cfg, v, evd, qa) {
   const fails = [];
   const minQa = Number(env.MIN_QA_SCORE || 85);
   if (!v.enough || !v.content) fails.push("প্রমাণ অপর্যাপ্ত বা লেখা তৈরি হয়নি");
-  if (v.verdict !== "verified") fails.push(`যাচাই-স্ট্যাটাস: ${v.verdict}`);
+  const needSrc0 = nrNeedSources(cfg, v);
+  // একক-সূত্র মোডে "partially_verified" (একটি মূল-উৎস) গ্রহণযোগ্য; নইলে শুধু "verified"
+  if (!(v.verdict === "verified" || (needSrc0 === 1 && v.verdict === "partially_verified"))) fails.push(`যাচাই-স্ট্যাটাস: ${v.verdict}`);
   const indep = Number(v.independentSources) || 0; // কোডে গোনা মূল-উৎস (AI কেবল কমাতে পারে)
   const readOrig = (evd.independence && evd.independence.readOrigins) || 0;
   // বড়/নির্ভরযোগ্য সংবাদমাধ্যম বা প্রাথমিক উৎসের পুরো লেখা পড়া গেলে একটি সূত্রই যথেষ্ট
@@ -1646,7 +1674,7 @@ function nrGate(env, cfg, v, evd, qa) {
   }
   if (gr.downgraded) fails.push(`${gr.downgraded}টি দাবির উদ্ধৃতি সূত্রে মেলেনি (AI "যাচাইকৃত" বললেও)`);
   if (gr.staleSources) fails.push("সমর্থক সূত্রগুলো ১৪ দিনের চেয়ে পুরোনো");
-  if (readOrig < (trusted ? 1 : 2)) fails.push(`${trusted ? 1 : 2}টির কম স্বাধীন মূল-উৎসের পুরো লেখা পড়া গেছে (পড়া: ${readOrig}টি)`);
+  if (readOrig < Math.max(1, needSrc)) fails.push(`${Math.max(1, needSrc)}টির কম মূল-উৎসের পুরো লেখা পড়া গেছে (পড়া: ${readOrig}টি)`);
   if (v.eventDate) {
     const age = (Date.now() - Date.parse(v.eventDate)) / DAY;
     if (age > 14) fails.push(`পুরোনো ঘটনা (${Math.round(age)} দিন আগের)`);
@@ -1710,7 +1738,7 @@ async function nrRunOne(env, cfg, kind, topic, runId, categories, meta = {}) {
   if ((seen > 0 && Date.now() - seen < 30 * DAY) || (seen < 0 && Date.now() + seen < 3 * DAY)) return { ...rec, result: "skipped_duplicate" };
   const found = await findNews(topic);
   const evd = await gatherEvidence(found, nrLimit(env) < 100 ? 4 : 5);
-  if (evd.headlines.length < 3) return { ...rec, result: "skipped_few_sources", found: evd.headlines.length };
+  if (evd.headlines.length < (cfg.minSources === 1 ? 1 : 3)) return { ...rec, result: "skipped_few_sources", found: evd.headlines.length };
 
   const v = await researchReport(env, topic, categories, "", AbortSignal.timeout(8 * 60000), evd, "", nrAiOpts(cfg, env));
   if (v.content) v.content = nrCleanContent(v.content);
@@ -1730,7 +1758,8 @@ async function nrRunOne(env, cfg, kind, topic, runId, categories, meta = {}) {
 
   const pass = fails.length === 0;
   // অটো-প্রকাশের অপরিবর্তনীয় শর্ত: প্রকৃত verdict "verified" না হলে কখনোই নয় — ভবিষ্যতে গেট বদলালেও ভুল স্ট্যাটাসে প্রকাশ ঠেকায়
-  const willPublish = pass && cfg.autoPublish === true && v.verdict === "verified";
+  const willPublish = pass && cfg.autoPublish === true && (v.verdict === "verified" || (nrNeedSources(cfg, v) === 1 && v.verdict === "partially_verified"));
+  if (hasText) v.content = withSourceLine(v.content, v); // লেখার নিচে সূত্রের নাম (গেটের সংখ্যা-মেলানোর পরে যোগ হয়)
   const now = Date.now();
   const id = now.toString(36) + Math.random().toString(36).slice(2, 6);
   const imageUrl = hasText ? await nrImage(env, v.imagePrompt) : "";
@@ -1758,8 +1787,9 @@ async function nrRunOne(env, cfg, kind, topic, runId, categories, meta = {}) {
     if (meta.owner && !(await lockRenew(env, NR_LOCK, meta.owner))) {
       return { ...rec, result: "error", error: "লক হারিয়েছে — প্রকাশ বাতিল (অন্য রান দখল নিয়েছে)" };
     }
+    const multi = ((v.independence && v.independence.origins) || 0) >= 2;
     const body = v.content +
-      "\n\n(এই সংবাদ AI সহায়তায় তৈরি এবং একাধিক সূত্রের সাথে স্বয়ংক্রিয়ভাবে মিলিয়ে দেখা হয়েছে; এটি স্বয়ংক্রিয় যাচাই, চূড়ান্ত নিশ্চয়তা নয়।" + (imageUrl ? " ছবিটি AI-নির্মিত প্রতীকী চিত্র, ঘটনাস্থলের আসল ছবি নয়।" : "") + ")";
+      "\n\n(এই সংবাদ AI সহায়তায় তৈরি এবং " + (multi ? "একাধিক সূত্রের" : "উল্লিখিত সূত্রের") + " সাথে স্বয়ংক্রিয়ভাবে মিলিয়ে দেখা হয়েছে; এটি স্বয়ংক্রিয় যাচাই, চূড়ান্ত নিশ্চয়তা নয়।" + (imageUrl ? " ছবিটি AI-নির্মিত প্রতীকী চিত্র, ঘটনাস্থলের আসল ছবি নয়।" : "") + ")";
     const created = await fb(env, "POST", "posts", {
       title: draft.title, category: draft.category, description: body, imageUrl, status: "published",
       authorId: "ai-newsroom", authorName: "AR News ডেস্ক", createdAt: now, updatedAt: now,
@@ -1931,7 +1961,7 @@ async function nrHandle(env, input) {
       if (input[k] !== undefined && input[k] !== "" && Number.isInteger(n) && n >= 0 && n <= 1439) patch[k] = n;
     }
     if ([4, 8, 12, 16, 24].includes(Number(input.dailyMax))) patch.dailyMax = Number(input.dailyMax);
-    if ([2, 3].includes(Number(input.minSources))) patch.minSources = Number(input.minSources);
+    if ([1, 2, 3].includes(Number(input.minSources))) patch.minSources = Number(input.minSources);
     if (input.writer === "workers" || input.writer === "gemini") patch.writer = input.writer;
     if (Array.isArray(input.themes)) {
       const seen = new Set(), list = [];
