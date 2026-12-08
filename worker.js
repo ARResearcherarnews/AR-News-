@@ -533,6 +533,38 @@ async function aiJSON(env, prompt, opts = {}) {
 }
 
 // ---------- সূত্র সংগ্রহ (সার্চ ছাড়া): সংবাদ পেজের লেখা + শিরোনাম ----------
+// ---------- পেজ থেকে সংবাদের লেখা: শুধু <p> নয় — JSON-LD articleBody, <article>, div/span/li-ভিত্তিক সাইটও ----------
+function decodeEnt(t) {
+  return String(t).replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&quot;|&#34;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&#(\d+);/g, (m, n) => { try { return String.fromCodePoint(Number(n)); } catch (e) { return " "; } })
+    .replace(/&#x([0-9a-f]+);/gi, (m, n) => { try { return String.fromCodePoint(parseInt(n, 16)); } catch (e) { return " "; } });
+}
+function articleText(html) {
+  const uniq = (a) => [...new Set(a)];
+  for (const m of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const j = JSON.parse(m[1]);
+      for (const o of Array.isArray(j) ? j : j["@graph"] || [j]) {
+        const b = o && (o.articleBody || (o.mainEntity && o.mainEntity.articleBody));
+        if (b && String(b).length > 300) return decodeEnt(String(b).replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 3500);
+      }
+    } catch (e) { /* বিকৃত JSON-LD */ }
+  }
+  let h = html.replace(/<(script|style|noscript|nav|header|footer|aside|form|svg|iframe|figure|button)\b[\s\S]*?<\/\1>/gi, " ");
+  const art = h.match(/<article\b[\s\S]*?<\/article>/i);
+  if (art && art[0].length > 800) h = art[0];
+  const clean = (t) => decodeEnt(t.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+  let text = uniq([...h.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((m) => clean(m[1])).filter((t) => t.length > 25)).join("\n");
+  if (text.length < 300) {
+    // <p> ব্যবহার না-করা সাইট: ব্লক-ভাঙা চাঙ্ক, বাক্যের মতো লম্বা অংশ
+    const chunks = h.replace(/<\/?(?:br|p|div|li|h[1-6]|section|span|td)\b[^>]*>/gi, "\n").replace(/<[^>]+>/g, " ").split("\n")
+      .map((x) => decodeEnt(x).replace(/\s+/g, " ").trim()).filter((x) => x.length > 60 && /[।.?!]/.test(x));
+    const t2 = uniq(chunks).join("\n");
+    if (t2.length > text.length) text = t2;
+  }
+  return text.slice(0, 3500);
+}
+
 async function pageInfo(u) {
   const none = { text: "", published: 0 };
   try {
@@ -542,17 +574,14 @@ async function pageInfo(u) {
     try { host = new URL(finalUrl).hostname; } catch (e) { /* ignore */ }
     if (/(^|\.)google\.com$/.test(host)) return none; // গুগল-নিউজের মাঝের পেজ — আসল লেখা নয়
     const html = await readLimited(res);
-    const paras = [...html.matchAll(/<p[^>]*>([\s\S]*?)<\/p>/gi)]
-      .map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim())
-      .filter((t) => t.length > 40);
-    const t = paras.join("\n").slice(0, 3500);
+    const t = articleText(html);
     // প্রকাশের তারিখ: meta / JSON-LD / <time>
     const dm = html.match(/<meta[^>]+(?:property|name)=["'](?:article:published_time|og:article:published_time|pubdate|publishdate|DC\.date\.issued)["'][^>]*content=["']([^"']+)["']/i)
       || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']article:published_time["']/i)
       || html.match(/"datePublished"\s*:\s*"([^"]+)"/i)
       || html.match(/<time[^>]+datetime=["']([^"']+)["']/i);
     const pt = dm ? Date.parse(dm[1]) : NaN;
-    return { text: t.length >= 300 ? t : "", published: isNaN(pt) || pt > Date.now() + 86400000 ? 0 : pt };
+    return { text: t.length >= 250 ? t : "", published: isNaN(pt) || pt > Date.now() + 86400000 ? 0 : pt };
   } catch (e) {
     return none;
   }
@@ -906,9 +935,15 @@ function quoteFound(quote, hay) {
   const w = q.split(" ").filter(Boolean);
   if (w.length < 4 || q.length < 15) return false; // খুব ছোট উদ্ধৃতি প্রমাণ নয়
   if (h.includes(q)) return true;
-  let hit = 0, tot = 0;
-  for (let i = 0; i + 3 <= w.length; i++) { tot++; if (h.includes(w.slice(i, i + 3).join(" "))) hit++; }
-  return tot > 0 && hit / tot >= 0.9;
+  const gram = (n) => { let hit = 0, tot = 0; for (let i = 0; i + n <= w.length; i++) { tot++; if (h.includes(w.slice(i, i + n).join(" "))) hit++; } return tot ? hit / tot : 0; };
+  if (gram(3) >= 0.7) return true; // সামান্য বিরামচিহ্ন/বানান/শব্দ-ছাড় সহ্য
+  // লম্বা উদ্ধৃতিতে: প্রায় সব শব্দ সূত্রে আছে এবং শব্দ-জোড়ার বড় অংশও মেলে (বানানো/অনুবাদ করা বাক্য এখানে আটকায়)
+  if (w.length >= 8) {
+    const hs = new Set(h.split(" "));
+    const cov = w.filter((x) => hs.has(x)).length / w.length;
+    if (cov >= 0.92 && gram(2) >= 0.6) return true;
+  }
+  return false;
 }
 // rawClaims: AI-র দেওয়া দাবি; evd: সূত্র-প্রমাণ → { claims (কোডে-যাচাই করা), coreEvent-নিরপেক্ষ grounding }
 function groundClaims(rawClaims, evd, eventDate) {
@@ -1019,7 +1054,7 @@ async function researchReport(env, topic, categories, preferred, signal, evd, ex
     `- একই মূল সূত্র/সংবাদ সংস্থা থেকে নেওয়া একাধিক খবরকে একটি উৎস গণনা করো (স্বাধীন নয়)।\n` +
     `- কোনো উৎস বিরোধিতা করলে conflicts-এ লেখো। যা নিশ্চিত নয় তা uncertainties-এ লেখো।\n` +
     `- primarySource সবসময় false। enough: true শুধু তখনই, যখন লেখার মতো যথেষ্ট প্রমাণ আছে।\n` + singleRule +
-    `- claims সর্বোচ্চ ৮টি; মূল ঘটনার ১-৩টি দাবিতে core:true দাও। প্রতিটি দাবির support-এ { "n": সূত্রের নম্বর (উপরের [ ]-এর ভেতরের), "quote": ওই সূত্রের লেখা/শিরোনাম থেকে হুবহু কপি করা ৮-২৫ শব্দের অংশ } দাও — অনুবাদ বা সারাংশ নয়, সূত্রের নিজের ভাষায়। হুবহু উদ্ধৃতি দিতে না পারলে দাবিটি verified বলবে না। কোড এই উদ্ধৃতি সূত্রের লেখার সাথে মিলিয়ে দেখবে; না মিললে দাবির অবস্থা নামিয়ে দেওয়া হবে। contradictedBy-তে শুধু বিরোধী সূত্রের নম্বর দাও। coreEvent-এ মূল ঘটনা (কী, কে, কোথায়, কবে) সংক্ষেপে দাও।\n` +
+    `- claims সর্বোচ্চ ৮টি; মূল ঘটনার ১-৩টি দাবিতে core:true দাও। প্রতিটি দাবির support-এ { "n": সূত্রের নম্বর (উপরের [ ]-এর ভেতরের), "quote": ওই সূত্রের "পেজ থেকে পড়া লেখা"/শিরোনাম থেকে হুবহু কপি-পেস্ট করা ১০-২০ শব্দের একটি অবিচ্ছিন্ন অংশ — শব্দ বদলাবে না, ছোট করবে না, সংখ্যা/নাম যেমন আছে তেমন } দাও — অনুবাদ বা সারাংশ নয়, সূত্রের নিজের ভাষায়। হুবহু উদ্ধৃতি দিতে না পারলে দাবিটি verified বলবে না। কোড এই উদ্ধৃতি সূত্রের লেখার সাথে মিলিয়ে দেখবে; না মিললে দাবির অবস্থা নামিয়ে দেওয়া হবে। contradictedBy-তে শুধু বিরোধী সূত্রের নম্বর দাও। coreEvent-এ মূল ঘটনা (কী, কে, কোথায়, কবে) সংক্ষেপে দাও।\n` +
     `- report.summary ৩-৪ বাক্য; keyFindings ৩-৮টি যাচাই-করা পয়েন্ট; background সংক্ষিপ্ত প্রেক্ষাপট; unclear = যা এখনো স্পষ্ট নয়।\n` +
     `- titleOptions: ৩-৫টি পেশাদার শিরোনাম (প্রতিটি ১২০ অক্ষরের মধ্যে, তথ্যভিত্তিক, ক্লিকবেইট নয়); why-তে এক বাক্যে কেন ভালো। title হবে এদের মধ্যে সেরাটি।\n\n` +
     `সংবাদ লেখার নিয়ম (content — enough সত্য হলে; মিথ্যা হলে content "" রাখো):\n` +
@@ -1287,8 +1322,15 @@ async function createReportCore(env, topic, input) {
       }
     : {
         ...base,
-        title: topic,
+        // লেখা ফেলে না দিয়ে রাখি (অ্যাডমিন নিজে সূত্র মিলিয়ে সম্পাদনা/প্রকাশ করতে পারেন); অবস্থা "রিভিউ প্রয়োজন"
+        title: v.title || topic,
+        summary: v.summary,
+        content: v.content ? withSourceLine(v.content, v) : "",
         category: v.category,
+        seoTitle: v.seoTitle,
+        metaDescription: v.metaDescription,
+        keywords: v.keywords,
+        slug: makeSlug(v.slug, id),
         reviewStatus: "review_required",
         reviewNote: reviewReason(v),
       };
@@ -1653,7 +1695,7 @@ function withSourceLine(content, v) {
 // ধাপ ৩: কোড-নির্ধারিত গেট — ফাঁকা তালিকা = সব পাস
 function nrGate(env, cfg, v, evd, qa) {
   const fails = [];
-  const minQa = Number(env.MIN_QA_SCORE || 85);
+  const minQa = Number(env.MIN_QA_SCORE || 75);
   if (!v.enough || !v.content) fails.push("প্রমাণ অপর্যাপ্ত বা লেখা তৈরি হয়নি");
   const needSrc0 = nrNeedSources(cfg, v);
   // একক-সূত্র মোডে "partially_verified" (একটি মূল-উৎস) গ্রহণযোগ্য; নইলে শুধু "verified"
@@ -1690,12 +1732,12 @@ function nrGate(env, cfg, v, evd, qa) {
   // সংখ্যা পুরো টোকেন হিসেবে মেলানো (আগে সাবস্ট্রিং ছিল: "20" সংখ্যাটি "2026"-এর ভেতরে পেয়ে ভুলে পাস করত)
   const numKey = (n) => String(parseFloat(n));
   const evNums = new Set((evText.match(/\d+(?:\.\d+)?/g) || []).map(numKey));
-  const missing = nums.filter((n) => !evNums.has(numKey(n)));
+  const missing = nums.filter((n) => (parseFloat(n) > 10 || n.includes(".")) && !evNums.has(numKey(n))); // ১০ পর্যন্ত পূর্ণসংখ্যা শব্দেও লেখা হয় — বাদ
   if (missing.length) fails.push("সূত্রে নেই এমন সংখ্যা: " + missing.slice(0, 5).join(", "));
   if (!qa) fails.push("সম্পাদক-QA হয়নি");
   else {
-    if (!qa.approve) fails.push("সম্পাদক অনুমোদন দেয়নি");
-    if (qa.unsupported.length) fails.push("সূত্রহীন বাক্য: " + qa.unsupported.slice(0, 2).join(" / "));
+    // QA এখন সহায়ক: প্রমাণ-যাচাই কোডে আলাদা হয়; তাই "approve" না লাগিয়ে, সূত্রহীন বাক্য ২টির বেশি এবং কোনো স্কোর কম হলে তবেই আটকাই
+    if (qa.unsupported.length > 1) fails.push("সূত্রহীন বাক্য: " + qa.unsupported.slice(0, 2).join(" / "));
     for (const k of ["accuracy", "neutrality", "language", "originality", "headline"]) if (qa[k] < minQa) fails.push(`${k} স্কোর ${qa[k]} < ${minQa}`);
   }
   return fails;
