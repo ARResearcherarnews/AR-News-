@@ -1,13 +1,5 @@
-/* profile.js — ইউজার প্রোফাইল পেজ
-   হেডারে লগইন করা থাকলে অ্যাভাটার বাটনে ক্লিক করলে এই পেজ খোলে।
-   feed.html-এর "Full Story" পেজের মতোই একই স্লাইড-ইন .detail-overlay কাঠামো
-   ব্যবহার করা হয়েছে, শুধু আলাদা আইডি (#profile-overlay) দিয়ে।
-   URL হ্যাশ (#profile) দিয়ে রুট করা হয়, তাই ব্যাক বাটন/ব্রাউজার-ব্যাক দুটোই কাজ করবে।
-   ইউজারের তথ্য আগে থেকেই লোড হওয়া Firebase Auth (firebase.auth()) থেকে আসে।
-   ডিজাইন: ব্যানার + অ্যাভাটার, নাম/যোগদান/বায়ো, তিনটি কার্ড (সেভ করা / পড়া / লাইক করা) যেগুলো নিচের তালিকার ট্যাবও। */
 (function () {
   "use strict";
-
   var CAMERA_ICON =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>';
   function pfIc(d, fill) { return '<svg viewBox="0 0 24 24" fill="' + (fill || "none") + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>"; }
@@ -22,40 +14,29 @@
   var CHECK_ICON = pfIc('<path d="m5 12.5 4.5 4.5L19 7.5"/>');
   var PLUS_ICON = pfIc('<path d="M12 5v14M5 12h14"/>');
   var CHEV_ICON = pfIc('<path d="m9 6 6 6-6 6"/>');
-
-  // তিনটি তালিকা: কার্ড = ট্যাব
   var PF_TABS = [
     { key: "saved", path: "savedPosts", label: "সেভ করা", title: "সেভ করা পোস্ট", icon: SAVE_ICON, empty: "এখনো কোনো পোস্ট সেভ করেননি।" },
     { key: "read", path: "readPosts", label: "পড়া পোস্ট", title: "আপনার পড়া পোস্ট", icon: READ_ICON, empty: "এখনো কোনো পোস্ট পড়েননি।" },
     { key: "liked", path: "likedPosts", label: "লাইক করা", title: "লাইক করা পোস্ট", icon: HEART_ICON, empty: "এখনো কোনো পোস্ট লাইক দেননি।" }
   ];
-
   function ready(fn) {
     if (document.readyState !== "loading") fn();
     else document.addEventListener("DOMContentLoaded", fn);
   }
-
   ready(function () {
     var overlay = document.getElementById("profile-overlay");
     var body = document.getElementById("profile-body");
     var backBtn = document.getElementById("profile-back");
-
     var editBioOverlay = document.getElementById("edit-bio-overlay");
     var editBioBody = document.getElementById("edit-bio-body");
     var editBioBackBtn = document.getElementById("edit-bio-back");
-
     if (!overlay || !body || !backBtn) return;
-
     function authReady() {
       return !!(window.firebase && firebase.auth);
     }
-
     function dbReady() {
       return !!window.rtdb;
     }
-
-    // নির্বাচিত ছবি ছোট করে (max 320px) ও JPEG-এ কমপ্রেস করে একটা data URL (লিংক) বানায়,
-    // যাতে Realtime Database-এ বেশি জায়গা না লাগে
     function resizeImageToDataUrl(file, maxSize, quality) {
       return new Promise(function (resolve, reject) {
         var reader = new FileReader();
@@ -80,8 +61,6 @@
         reader.readAsDataURL(file);
       });
     }
-
-    // ব্যানারের জন্য: ছবির মাঝখান থেকে w×h অনুপাতে কেটে ছোট করে JPEG বানায় (লিংকের আকার কম রাখতে)
     function resizeCoverToDataUrl(file, w, h, quality) {
       return new Promise(function (resolve, reject) {
         var reader = new FileReader();
@@ -104,13 +83,11 @@
         reader.readAsDataURL(file);
       });
     }
-
     function escHtml(str) {
-      var div = document.createElement("div");
-      div.textContent = str == null ? "" : str;
-      return div.innerHTML;
-    }
-
+    return String(str == null ? "" : str).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
     function formatDate(iso) {
       try {
         var d = new Date(iso);
@@ -119,17 +96,13 @@
         return "";
       }
     }
-
-    // ---------- সেভ/পড়া/লাইক করা পোস্টের তালিকা (কার্ডই ট্যাব) ----------
-    var pfIds = {};          // { saved: [id...], read: [...], liked: [...] } — লোড শেষ হলে বসে
+    var pfIds = {};
     var pfFailed = {};
     var pfActive = "saved";
-
     function fmtCount(n) {
       n = Number(n) || 0;
       return n >= 1000000 ? (n / 1000000).toFixed(1).replace(".0", "") + "M" : n >= 1000 ? (n / 1000).toFixed(1).replace(".0", "") + "K" : String(n);
     }
-
     function pfRowHtml(id, post) {
       if (!post) {
         return '<div class="pf-row"><div class="pf-thumb"></div><div class="pf-rt"><div class="pf-rn">পোস্ট পাওয়া যায়নি (মুছে ফেলা হয়েছে)</div></div></div>';
@@ -146,10 +119,9 @@
         '<span class="pf-cv">' + CHEV_ICON + "</span></a>"
       );
     }
-
     function renderActiveList() {
       var el = document.getElementById("pf-list");
-      if (!el) return; // পেজ ততক্ষণে বন্ধ/পুনরায় রেন্ডার হতে পারে
+      if (!el) return;
       var tab = PF_TABS.filter(function (t) { return t.key === pfActive; })[0];
       var ids = pfIds[pfActive];
       var titleEl = document.getElementById("pf-list-title");
@@ -161,7 +133,6 @@
       if (!ids.length) { el.innerHTML = '<p class="profile-list-empty">' + escHtml(tab.empty) + "</p>"; return; }
       var postsMap = window.postsById;
       if (!postsMap) {
-        // মূল পোস্ট তালিকা এখনো লোড হয়নি, একবার অপেক্ষা করা হচ্ছে
         el.innerHTML = '<p class="profile-list-empty">লোড হচ্ছে...</p>';
         document.addEventListener("ar:posts-ready", function handler() {
           document.removeEventListener("ar:posts-ready", handler);
@@ -170,15 +141,12 @@
         return;
       }
       var rowsHtml = ids.map(function (id) { return pfRowHtml(id, postsMap[id]); });
-      // প্রতি ৭–৮টি পোস্টের পর বিজ্ঞাপন (feed.html-এর window.arAds); না থাকলে শুধু পোস্ট
       el.innerHTML = window.arAds && window.arAds.interleave ? window.arAds.interleave(rowsHtml) : rowsHtml.join("");
     }
-
     function setCount(key) {
       var el = document.getElementById("pf-count-" + key);
       if (el) el.textContent = pfIds[key] ? pfIds[key].length.toLocaleString("bn-BD") : "–";
     }
-
     function loadAllLists(uid) {
       pfIds = {}; pfFailed = {};
       PF_TABS.forEach(function (t) {
@@ -193,7 +161,6 @@
       });
       renderActiveList();
     }
-
     function bindTabs() {
       body.querySelectorAll(".pf-card").forEach(function (card) {
         card.addEventListener("click", function () {
@@ -207,15 +174,12 @@
         });
       });
     }
-
-    // ---------- প্রোফাইলের HTML তৈরি ও বাইন্ড করা ----------
     function renderProfile(user) {
       var name = user.displayName || (user.email ? user.email.split("@")[0] : "ব্যবহারকারী");
       var email = user.email || "";
       var letter = (name || "?").trim().charAt(0).toUpperCase();
       var joined =
         user.metadata && user.metadata.creationTime ? formatDate(user.metadata.creationTime) : "";
-
       pfActive = "saved";
       body.innerHTML =
         '<div class="pf-banner" id="profile-banner">' +
@@ -241,7 +205,6 @@
         }).join("") + "</div>" +
         '<div class="pf-sec-head"><h2 id="pf-list-title"></h2><span id="pf-list-count"></span></div>' +
         '<div class="pf-list" id="pf-list"></div>';
-
       bindEditButton();
       bindAvatarUpload(user, letter);
       bindBannerUpload(user);
@@ -249,7 +212,6 @@
       bindTabs();
       loadAllLists(user.uid);
     }
-
     function loadBio(uid) {
       var el = document.getElementById("profile-bio");
       if (!el || !dbReady()) return;
@@ -258,13 +220,12 @@
         .once("value")
         .then(function (snap) {
           var bio = snap.val();
-          el = document.getElementById("profile-bio"); // পেজ ততক্ষণে পুনরায় রেন্ডার হতে পারে
+          el = document.getElementById("profile-bio");
           if (!el) return;
           el.textContent = bio || "";
         })
         .catch(function () {});
     }
-
     function setAvatarPhoto(el, photoUrl, letter) {
       if (!el) return;
       if (photoUrl) {
@@ -273,15 +234,12 @@
         el.textContent = letter;
       }
     }
-
     function bindAvatarUpload(user, letter) {
       var avatarEl = document.getElementById("profile-avatar");
       var editBtn = document.getElementById("profile-avatar-edit");
       var fileInput = document.getElementById("profile-photo-input");
       var msg = document.getElementById("profile-photo-msg");
       if (!avatarEl || !editBtn || !fileInput) return;
-
-      // আগে থেকে সেভ করা ছবি থাকলে দেখানো (Realtime Database থেকে)
       if (dbReady()) {
         window.rtdb
           .ref("users/" + user.uid + "/photoURL")
@@ -292,11 +250,9 @@
           })
           .catch(function () {});
       }
-
       editBtn.addEventListener("click", function () {
         fileInput.click();
       });
-
       fileInput.addEventListener("change", function () {
         var file = fileInput.files && fileInput.files[0];
         fileInput.value = "";
@@ -309,18 +265,15 @@
           if (msg) msg.textContent = "সিস্টেম প্রস্তুত নয়, একটু পর আবার চেষ্টা করুন।";
           return;
         }
-
         editBtn.disabled = true;
         if (msg) msg.textContent = "ছবি সংরক্ষণ করা হচ্ছে...";
-
         resizeImageToDataUrl(file, 320, 0.82)
           .then(function (dataUrl) {
-            setAvatarPhoto(avatarEl, dataUrl, letter); // সাথে সাথে প্রিভিউ দেখানো
+            setAvatarPhoto(avatarEl, dataUrl, letter);
             return window.rtdb.ref("users/" + user.uid + "/photoURL").set(dataUrl);
           })
           .then(function () {
             if (msg) msg.textContent = "ছবি সংরক্ষণ হয়েছে ✓";
-            // হেডারের অ্যাভাটারও (login.js) আপডেট করতে জানানো হচ্ছে
             document.dispatchEvent(new CustomEvent("ar:profile-updated"));
           })
           .catch(function () {
@@ -331,21 +284,17 @@
           });
       });
     }
-
-    // ---------- ব্যানার ছবি যোগ/পরিবর্তন ----------
     function setBanner(el, url) {
       if (!el) return;
       el.style.backgroundImage = url ? 'url("' + String(url).replace(/"/g, "%22") + '")' : "";
       el.classList.toggle("has-img", !!url);
     }
-
     function bindBannerUpload(user) {
       var bannerEl = document.getElementById("profile-banner");
       var editBtn = document.getElementById("profile-banner-edit");
       var fileInput = document.getElementById("profile-banner-input");
       var msg = document.getElementById("profile-photo-msg");
       if (!bannerEl || !editBtn || !fileInput) return;
-
       if (dbReady()) {
         window.rtdb
           .ref("users/" + user.uid + "/bannerURL")
@@ -353,9 +302,7 @@
           .then(function (snap) { setBanner(document.getElementById("profile-banner"), snap.val()); })
           .catch(function () {});
       }
-
       editBtn.addEventListener("click", function () { fileInput.click(); });
-
       fileInput.addEventListener("change", function () {
         var file = fileInput.files && fileInput.files[0];
         fileInput.value = "";
@@ -370,10 +317,9 @@
         }
         editBtn.disabled = true;
         if (msg) msg.textContent = "ব্যানার সংরক্ষণ করা হচ্ছে...";
-
         resizeCoverToDataUrl(file, 900, 300, 0.75)
           .then(function (dataUrl) {
-            setBanner(bannerEl, dataUrl); // সাথে সাথে প্রিভিউ
+            setBanner(bannerEl, dataUrl);
             return window.rtdb.ref("users/" + user.uid + "/bannerURL").set(dataUrl);
           })
           .then(function () { if (msg) msg.textContent = "ব্যানার সংরক্ষণ হয়েছে ✓"; })
@@ -381,8 +327,6 @@
           .finally(function () { editBtn.disabled = false; });
       });
     }
-
-    // ---------- এডিট বাটন (সরাসরি বায়ো এডিট পেজে নিয়ে যায়) ----------
     function bindEditButton() {
       var btn = document.getElementById("profile-bio-edit-btn");
       if (!btn) return;
@@ -390,10 +334,7 @@
         location.hash = "profile/bio";
       });
     }
-
-    // ---------- বায়ো পরিবর্তন — ফুল-স্ক্রিন পেজ ----------
     var BIO_MAX_LEN = 160;
-
     var BIO_TIPS = [
       "আপনার আগ্রহের বিষয় লিখুন, যেমন প্রযুক্তি, খেলাধুলা বা সমাজ।",
       "ছোট ও স্পষ্ট রাখুন, " + BIO_MAX_LEN.toLocaleString("bn-BD") + " অক্ষরের মধ্যে এক-দুই লাইনই যথেষ্ট।",
@@ -403,7 +344,6 @@
       "জ্ঞান, প্রযুক্তি ও সমাজ নিয়ে জানতে ভালোবাসি।",
       "খবর পড়া আমার নেশা, AR News-এর নিয়মিত পাঠক।"
     ];
-
     function renderEditBio(user) {
       var name = user.displayName || "ইউজার";
       var letter = name.trim().charAt(0).toUpperCase();
@@ -427,7 +367,6 @@
         '    <p class="profile-msg" id="profile-bio-msg"></p>' +
         "  </div>" +
         "</form>";
-
       var form = document.getElementById("profile-bio-form");
       var input = document.getElementById("profile-bio-input");
       var countEl = document.getElementById("profile-bio-count");
@@ -435,7 +374,6 @@
       var saveBtn = document.getElementById("profile-bio-submit");
       var barFill = document.getElementById("eb-bar-fill");
       var previewEl = document.getElementById("eb-preview-text");
-
       function updateCount() {
         var len = input.value.length;
         countEl.textContent = len + "/" + BIO_MAX_LEN;
@@ -454,7 +392,6 @@
         });
       });
       document.getElementById("eb-cancel").addEventListener("click", function () { history.back(); });
-
       if (dbReady()) {
         window.rtdb.ref("users/" + user.uid + "/photoURL").once("value")
           .then(function (snap) {
@@ -463,7 +400,6 @@
           })
           .catch(function () {});
       }
-
       if (dbReady()) {
         window.rtdb
           .ref("users/" + user.uid + "/bio")
@@ -477,7 +413,6 @@
       } else {
         updateCount();
       }
-
       form.addEventListener("submit", function (e) {
         e.preventDefault();
         if (!dbReady()) {
@@ -488,13 +423,12 @@
         msg.textContent = "";
         saveBtn.disabled = true;
         saveBtn.textContent = "সংরক্ষণ হচ্ছে...";
-
         window.rtdb
           .ref("users/" + user.uid + "/bio")
           .set(newBio)
           .then(function () {
             msg.textContent = "সফলভাবে আপডেট হয়েছে ✓";
-            loadBio(user.uid); // প্রোফাইল পেজ পেছনে আপডেট হয়ে যাবে
+            loadBio(user.uid);
             setTimeout(function () { history.back(); }, 500);
           })
           .catch(function () {
@@ -506,7 +440,6 @@
           });
       });
     }
-
     function openEditBio() {
       if (!editBioOverlay || !editBioBody) return;
       if (!authReady() || !firebase.auth().currentUser) {
@@ -517,15 +450,11 @@
       editBioOverlay.classList.add("open");
       editBioOverlay.scrollTop = 0;
     }
-
     function closeEditBio() {
       if (editBioOverlay) editBioOverlay.classList.remove("open");
     }
-
-    // ---------- পেজ খোলা/বন্ধ করা ----------
     function openProfile() {
       if (!authReady() || !firebase.auth().currentUser) {
-        // লগইন করা না থাকলে প্রোফাইল পেজ খোলা যাবে না
         if (location.hash === "#profile") history.replaceState(null, "", location.pathname + location.search);
         return;
       }
@@ -533,11 +462,9 @@
       overlay.classList.add("open");
       overlay.scrollTop = 0;
     }
-
     function closeProfile() {
       overlay.classList.remove("open");
     }
-
     function route() {
       var hash = location.hash;
       if (hash === "#profile/bio") {
@@ -548,16 +475,12 @@
       if (hash === "#profile") openProfile();
       else closeProfile();
     }
-
     backBtn.addEventListener("click", function () {
       history.back();
     });
     if (editBioBackBtn) editBioBackBtn.addEventListener("click", function () { history.back(); });
     if (editBioBackBtn) editBioBackBtn.addEventListener("click", function () { history.back(); });
-
     window.addEventListener("hashchange", route);
-
-    // হেডারের অ্যাভাটার বাটনে ক্লিক করলে login.js এই ইভেন্ট পাঠায়
     document.addEventListener("ar:open-profile", function () {
       if (location.hash === "#profile") {
         openProfile();
@@ -565,11 +488,8 @@
         location.hash = "profile";
       }
     });
-
-    // পেজ লোড হওয়ার সময় URL-এ আগে থেকেই #profile বা #profile/bio থাকলে
     if (location.hash === "#profile" || location.hash === "#profile/bio") {
       route();
     }
   });
 })();
-

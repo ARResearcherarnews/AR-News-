@@ -1,20 +1,9 @@
-/* post.js — ফুল স্টোরি পেজের জন্য Like, Comment, View, Share অ্যাকশন বার
-   এই বারটা ছবির ঠিক নিচে বসে (আগে যেই শেয়ার বাটন উপরের বারে ছিল, সেটা এখন এখানে সরানো হয়েছে)।
-   Like ও View সংখ্যা Firebase Realtime Database-এ (window.rtdb) সংরক্ষিত থাকে,
-   যেভাবে feed.html-এ আগে থেকেই stats/totalVisits গোনা হয়।
-   কমেন্ট করতে লগইন থাকা আবশ্যক; না থাকলে লগইন করার অনুরোধ দেখানো হয়।
-
-   feed.html-এর openDetail()/closeDetail() ফাংশন থেকে এই ফাইলের render(id, post)
-   ও cleanup() হুক কল করা হয়, কারণ পোস্টের মূল HTML সেখানেই বসানো হয়। */
 (function () {
   "use strict";
-
   function ready(fn) {
     if (document.readyState !== "loading") fn();
     else document.addEventListener("DOMContentLoaded", fn);
   }
-
-  // ---------- আইকন ----------
   var ICON_HEART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
   var ICON_HEART_FILL = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8Z"/></svg>';
   var ICON_BOOKMARK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21 12 16.5 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2Z"/></svg>';
@@ -23,15 +12,11 @@
   var ICON_EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
   var ICON_SHARE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="10.6" x2="15.4" y2="6.4"/><line x1="8.6" y1="13.4" x2="15.4" y2="17.6"/></svg>';
   var ICON_GLOBE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z"/></svg>';
-
   ready(function () {
     if (!document.getElementById("detail-overlay")) return;
-
-    // ---------- v2 UI: সংখ্যা ফরম্যাট, "x ঘণ্টা আগে", আইকন ও স্টাইল ----------
     var ICON_SEND = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>';
     var ICON_BULB = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg>';
     var bnNum = new Intl.NumberFormat("bn-BD");
-
     function fmtN(n) {
       n = Number(n) || 0;
       if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
@@ -50,15 +35,12 @@
       return dd < 30 ? bnNum.format(dd) + " দিন আগে" : null;
     }
     function agoOrDate(ts) { return timeAgo(ts) || formatDateTime(ts); }
-
     (function injectStyles() {
       if (document.getElementById("post-ui-v2")) return;
       var st = document.createElement("style");
       st.id = "post-ui-v2";
       st.textContent = [
-        /* অ্যাকশন বার: লাইক/কমেন্ট/ভিউ পিল + ডানে সেভ/শেয়ার/অনুবাদ */
         ".post-actions{flex-wrap:nowrap;gap:8px;border-bottom:0;padding:0;margin:14px 0 16px}",
-        /* ছোট স্ক্রিনে সেভ/শেয়ার ওপরের বারে আছে, তাই এখানে লুকানো — গ্লোব বাটন যেন নিচের লাইনে নেমে না যায় */
         "@media(max-width:599px){.post-actions #post-bookmark-btn,.post-actions #post-share-btn{display:none}}",
         ".post-actions-spacer{flex:1 1 0;min-width:0}",
         ".post-actions .post-action-btn,.post-action-views{height:40px;border:0;border-radius:999px;background:var(--surface-hover);color:var(--ink);font-size:14px;font-weight:600;padding:0 14px}",
@@ -67,7 +49,6 @@
         ".post-actions svg{width:19px;height:19px;flex-shrink:0}",
         ".post-actions .post-action-btn.liked{background:color-mix(in srgb,#e5484d 14%,var(--surface));color:#e5484d}",
         ".post-actions .post-action-btn.saved{background:color-mix(in srgb,var(--brand) 14%,var(--surface));color:var(--brand)}",
-        /* লেখার নিচের অংশ: কেন গুরুত্বপূর্ণ, ট্যাগ, মতামত কার্ড */
         ".px-quote{position:relative;margin:20px 0 0;padding:14px 16px 14px 60px;border-radius:14px;background:color-mix(in srgb,var(--brand) 9%,var(--surface))}",
         ".px-quote:before{content:\"\\201C\";position:absolute;left:16px;top:8px;font:700 56px/1 Georgia,serif;color:var(--brand)}",
         ".px-quote p{margin:0;font-size:16px;line-height:1.7}",
@@ -83,7 +64,6 @@
         ".px-cta p{margin:0 0 14px;color:var(--muted);font-size:14px}",
         ".px-cta button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--brand);color:var(--bg);font:inherit;font-weight:700;cursor:pointer}",
         ".px-cta button svg{width:18px;height:18px}",
-        /* কমেন্ট শিট */
         "#comment-modal-body .post-comments h2{font-family:var(--font-body);font-size:20px;font-weight:700;margin:0 0 14px}",
         ".cf-avatar{flex:none;width:40px;height:40px;border-radius:50%;background:var(--brand);color:var(--bg);display:flex;align-items:center;justify-content:center;font-weight:800;text-transform:uppercase}",
         ".comment-form{align-items:center;gap:10px}",
@@ -101,15 +81,12 @@
         ".comment-item .c-text{padding-left:48px;font-size:14.5px;line-height:1.65}",
         ".c-actions{margin-left:48px}",
         ".c-replies,.c-reply-form-wrap,.c-edit-form-wrap{margin-left:48px}",
-        /* মোবাইলে চারটি বাটন (লাইক, কমেন্ট, ভিউ, ভাষা) সমান ভাগে পুরো লাইন ভরে — মাঝে ফাঁকা থাকে না */
         "@media(max-width:599px){.post-actions .post-actions-spacer{display:none}",
         ".post-actions .post-action-btn,.post-actions .post-action-views{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center}",
         ".post-actions .post-action-btn.icon-only{width:auto;padding:0 14px}}"
       ].join("\n");
       document.head.appendChild(st);
     })();
-
-    // ---------- অবস্থা (state) ----------
     var state = {
       postId: null,
       post: null,
@@ -128,33 +105,21 @@
       repliesHandler: null,
       docClickHandler: null,
     };
-
-    // মন্তব্য "Load More" — প্রথমে এতগুলো দেখানো হয়, বাটনে চাপলে আরও এতগুলো করে যোগ হবে
     var COMMENTS_PAGE_SIZE = 20;
-
-    // ---------- স্প্যাম প্রতিরোধ: কমেন্ট/রিপ্লাইয়ের মাঝে কমপক্ষে এতক্ষণ (ms) অপেক্ষা করতে হবে ----------
-    // এই একই cooldown কমেন্ট আর রিপ্লাই দুটোতেই প্রযোজ্য (একজন ইউজারের সামগ্রিক পোস্টিং রেট)।
-    // শুধু ক্লায়েন্ট-সাইড UX guard এটা — আসল নিরাপত্তা database.rules.json-এ
-    // users/{uid}/lastCommentAt চেক করে সার্ভার-সাইডে বলবৎ করা হয়েছে।
     var COMMENT_COOLDOWN_MS = 10000;
     var nextAllowedCommentAt = 0;
-
     function cooldownRemainingSec() {
       return Math.max(0, Math.ceil((nextAllowedCommentAt - Date.now()) / 1000));
     }
-
     function authReady() {
       return !!(window.firebase && firebase.auth);
     }
     function dbReady() {
       return !!window.rtdb;
     }
-
-    // ---------- কমেন্ট মোডাল (লগইন মোডালের মতোই নিচ থেকে স্লাইড করে ওঠে) ----------
     var commentOverlay = document.getElementById("comment-overlay");
     var commentModalBody = document.getElementById("comment-modal-body");
     var commentCloseBtn = document.getElementById("comment-close");
-
     function openCommentModal() {
       if (!commentOverlay) return;
       commentOverlay.classList.add("open");
@@ -178,19 +143,16 @@
     function increment(n) {
       return firebase.database.ServerValue.increment(n);
     }
-
     function escHtml(str) {
-      var div = document.createElement("div");
-      div.textContent = str == null ? "" : String(str);
-      return div.innerHTML;
-    }
-
+    return String(str == null ? "" : str).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
     function excerpt(text, len) {
       var t = (text || "").replace(/\s+/g, " ").trim();
       if (t.length <= (len || 140)) return t;
       return t.slice(0, len || 140).trim() + "…";
     }
-
     function formatDateTime(ts) {
       try {
         var d = new Date(ts);
@@ -200,22 +162,13 @@
         return "";
       }
     }
-
-    // লাইক দিতে এখন লগইন বাধ্যতামূলক — লগইন করা না থাকলে null রিটার্ন করবে
     function getViewerId() {
       if (authReady() && firebase.auth().currentUser) return "u_" + firebase.auth().currentUser.uid;
       return null;
     }
-
-    // ---------- ভিউ গণনা (সেশনে একবার প্রতি পোস্টে) + লগইন থাকলে "পঠিত" তালিকায় যোগ ----------
-    // ভিউ গণনা — আগে sessionStorage ব্যবহার হতো যেটা ব্রাউজার/ট্যাব বন্ধ করলেই
-    // রিসেট হয়ে যেত, তাই একই ইউজার বারবার দেখলে ভিউ বাড়তেই থাকতো। এখন:
-    // - লগইন করা থাকলে: সার্ভারে (users/{uid}/readPosts) চেক করা হয় — স্থায়ী, যেকোনো ডিভাইস/ব্রাউজার থেকে একবারই গণনা হবে
-    // - লগইন করা না থাকলে: localStorage ব্যবহার হয় (sessionStorage-এর মতো সেশন শেষে মুছে যায় না)
     function countViewOnce(id) {
       if (!dbReady()) return;
       var user = authReady() ? firebase.auth().currentUser : null;
-
       if (user) {
         var readRef = window.rtdb.ref("users/" + user.uid + "/readPosts/" + id);
         readRef
@@ -230,7 +183,6 @@
           .catch(function () {});
         return;
       }
-
       var lKey = "ar_viewed_" + id;
       var already = false;
       try {
@@ -241,8 +193,6 @@
         window.rtdb.ref("postStats/" + id + "/views").set(increment(1)).catch(function () {});
       }
     }
-
-    // ---------- লাইক বাটন ----------
     function likeButtonHtml() {
       return (
         '<button type="button" class="post-action-btn" id="post-like-btn" aria-label="লাইক">' +
@@ -251,7 +201,6 @@
         "</button>"
       );
     }
-
     function updateLikeUI() {
       var btn = document.getElementById("post-like-btn");
       var icon = document.getElementById("post-like-icon");
@@ -262,7 +211,6 @@
       var n = parseInt(countEl.dataset.count || "0", 10) || 0;
       countEl.textContent = fmtN(n);
     }
-
     function bindLikeButton(id) {
       var btn = document.getElementById("post-like-btn");
       if (!btn) return;
@@ -290,8 +238,6 @@
         }
         updateLikeUI();
       });
-
-      // এই পোস্টে ভিউয়ার আগে লাইক দিয়েছে কিনা যাচাই (শুধু লগইন করা থাকলে)
       var viewerId = getViewerId();
       if (dbReady() && viewerId) {
         window.rtdb
@@ -304,8 +250,6 @@
           .catch(function () {});
       }
     }
-
-    // ---------- বুকমার্ক (সেভ) বাটন — পরে পড়ার জন্য, Like থেকে আলাদা ----------
     function bookmarkButtonHtml() {
       return (
         '<button type="button" class="post-action-btn icon-only" id="post-bookmark-btn" aria-label="সেভ করুন">' +
@@ -313,7 +257,6 @@
         "</button>"
       );
     }
-
     function updateBookmarkUI() {
       var btn = document.getElementById("post-bookmark-btn");
       var icon = document.getElementById("post-bookmark-icon");
@@ -322,7 +265,6 @@
       icon.innerHTML = state.saved ? ICON_BOOKMARK_FILL : ICON_BOOKMARK;
       btn.setAttribute("aria-label", state.saved ? "সেভ করা হয়েছে" : "সেভ করুন");
     }
-
     function bindBookmarkButton(id) {
       var btn = document.getElementById("post-bookmark-btn");
       if (!btn) return;
@@ -343,7 +285,6 @@
         }
         updateBookmarkUI();
       });
-
       var user = authReady() ? firebase.auth().currentUser : null;
       if (dbReady() && user) {
         window.rtdb
@@ -356,8 +297,6 @@
           .catch(function () {});
       }
     }
-
-    // ---------- কমেন্ট বাটন (স্ক্রল করে কমেন্ট সেকশনে নিয়ে যায়) ----------
     function commentButtonHtml() {
       return (
         '<button type="button" class="post-action-btn" id="post-comment-btn" aria-label="মন্তব্য">' +
@@ -366,14 +305,11 @@
         "</button>"
       );
     }
-
     function bindCommentButton() {
       var btn = document.getElementById("post-comment-btn");
       if (!btn) return;
       btn.addEventListener("click", openCommentModal);
     }
-
-    // ---------- শেয়ার বাটন + ড্রপডাউন ----------
     function shareButtonHtml() {
       return (
         '<button type="button" class="post-action-btn icon-only" id="post-share-btn" aria-label="শেয়ার করুন">' +
@@ -381,7 +317,6 @@
         "</button>"
       );
     }
-
     var SHARE_ICONS = {
       x: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 2H22l-7.5 8.6L23 22h-6.9l-5.4-6.7L4.5 22H1.3l8-9.2L1 2h7.1l4.9 6.2L18.9 2Zm-1.2 18h1.9L7.4 4H5.4l12.3 16Z"/></svg>',
       facebook: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 21v-7.6h2.6l.4-3h-3v-1.9c0-.87.24-1.46 1.5-1.46h1.6V4.35c-.28-.04-1.23-.12-2.34-.12-2.32 0-3.9 1.42-3.9 4V10.4H7.8v3h2.6V21h3.1Z"/></svg>',
@@ -389,12 +324,10 @@
       telegram: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.3 18.8 20c-.2 1-.9 1.3-1.7.8l-4.8-3.6-2.3 2.2c-.3.3-.5.5-1 .5l.4-4.9 8.9-8c.4-.3-.1-.5-.6-.2L6.6 13 1.9 11.5c-1-.3-1-1 .2-1.5L20.6 3.3c.8-.3 1.6.2 1.3 1Z"/></svg>',
       copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
     };
-
     var shareSheetOverlay = document.getElementById("share-sheet-overlay");
     var shareSheetBody = document.getElementById("share-sheet-body");
     var shareSheetCloseBtn = document.getElementById("share-sheet-close");
     var currentShare = { url: "", title: "" };
-
     function openShareSheet() {
       if (!shareSheetOverlay) return;
       shareSheetOverlay.classList.add("open");
@@ -413,9 +346,6 @@
         closeShareSheet();
       }
     });
-
-    // শেয়ার শিটের ক্লিক-ডেলিগেশন একবারই বসানো হয় (শেয়ার বাটন প্রতি পোস্টে নতুন
-    // করে তৈরি হলেও #share-sheet-body স্থায়ী, তাই বারবার লিসেনার বসালে জমে যেত)
     if (shareSheetBody) {
       var shareToast = document.getElementById("share-toast");
       shareSheetBody.addEventListener("click", async function (e) {
@@ -462,14 +392,11 @@
         closeShareSheet();
       });
     }
-
     function bindShareButton(id, post) {
       var btn = document.getElementById("post-share-btn");
       if (!btn || !shareSheetBody) return;
-
       var shareUrl = location.origin + location.pathname + "?post=" + encodeURIComponent(id);
       var shareTitle = post.title || "AR News";
-
       var items = [
         { key: "x", label: "Twitter / X" },
         { key: "facebook", label: "Facebook" },
@@ -477,7 +404,6 @@
         { key: "telegram", label: "Telegram" },
         { key: "copy", label: "Copy Link" },
       ];
-
       btn.addEventListener("click", function () {
         currentShare.url = shareUrl;
         currentShare.title = shareTitle;
@@ -498,20 +424,16 @@
         openShareSheet();
       });
     }
-
-    // ---------- কমেন্ট/রিপ্লাই রিপোর্ট শিট ----------
     var REPORT_REASONS = [
       { key: "spam", label: "স্প্যাম" },
       { key: "abusive", label: "আপত্তিকর / হয়রানিমূলক" },
       { key: "misinformation", label: "ভুয়া তথ্য" },
       { key: "other", label: "অন্যান্য" },
     ];
-
     var reportSheetOverlay = document.getElementById("report-sheet-overlay");
     var reportSheetBody = document.getElementById("report-sheet-body");
     var reportSheetCloseBtn = document.getElementById("report-sheet-close");
-    var currentReport = null; // { postId, commentId, replyId, text, authorUid, authorName }
-
+    var currentReport = null;
     function openReportSheet() {
       if (!reportSheetOverlay) return;
       reportSheetOverlay.classList.add("open");
@@ -530,7 +452,6 @@
         closeReportSheet();
       }
     });
-
     function renderReportReasons(msg) {
       if (!reportSheetBody) return;
       reportSheetBody.innerHTML =
@@ -543,8 +464,6 @@
         "</div>" +
         (msg ? '<p class="profile-msg" style="margin-top:10px">' + escHtml(msg) + "</p>" : "");
     }
-
-    // শিটের ভেতরের ক্লিক-ডেলিগেশন একবারই বসানো হয়
     if (reportSheetBody) {
       reportSheetBody.addEventListener("click", function (e) {
         var b = e.target.closest("button[data-reason]");
@@ -553,7 +472,6 @@
         var user = firebase.auth().currentUser;
         var reportKey =
           currentReport.commentId + (currentReport.replyId ? "_" + currentReport.replyId : "_c") + "_" + user.uid;
-
         window.rtdb
           .ref("reports/" + reportKey)
           .set({
@@ -583,12 +501,9 @@
           });
       });
     }
-
-    // ---------- ভিউ কাউন্ট ----------
     function viewsHtml() {
       return '<span class="post-action-views">' + ICON_EYE + '<span id="post-view-count">0</span></span>';
     }
-
     function translateButtonHtml() {
       return (
         '<button type="button" class="post-action-btn icon-only" id="translate-btn" aria-label="Translate">' +
@@ -596,8 +511,6 @@
         "</button>"
       );
     }
-
-    // ---------- Like/View লাইভ সংখ্যা শোনা ----------
     function listenStats(id) {
       if (!dbReady()) return;
       state.statsRef = window.rtdb.ref("postStats/" + id);
@@ -615,8 +528,6 @@
       };
       state.statsRef.on("value", state.statsHandler);
     }
-
-    // ---------- কমেন্ট সেকশন ----------
     function commentsSectionHtml() {
       var user = authReady() ? firebase.auth().currentUser : null;
       return (
@@ -635,14 +546,11 @@
         "</div>"
       );
     }
-
-    // ---------- মন্তব্যের মালিককে "আপনার মন্তব্যে উত্তর এসেছে" নোটিফিকেশন পাঠানো ----------
     function notifyCommentAuthorOfReply(commentKey, replyText, fromUser, fromName) {
       if (!dbReady()) return;
       var parentComment = state.commentsData && state.commentsData[commentKey];
       if (!parentComment || !parentComment.uid) return;
-      if (parentComment.uid === fromUser.uid) return; // নিজের কমেন্টে নিজে রিপ্লাই দিলে নোটিফাই করার দরকার নেই
-
+      if (parentComment.uid === fromUser.uid) return;
       var notifKey = window.rtdb.ref("users/" + parentComment.uid + "/notifications").push().key;
       window.rtdb
         .ref("users/" + parentComment.uid + "/notifications/" + notifKey)
@@ -658,7 +566,6 @@
           read: false,
         })
         .then(function () {
-          // অ্যাপে পুশ নোটিফিকেশন পাঠাতে Worker-কে জানানো (ব্যর্থ হলেও সমস্যা নেই)
           if (!fromUser.getIdToken) return;
           return fromUser.getIdToken().then(function (tok) {
             return fetch("/api/push/reply", {
@@ -668,9 +575,8 @@
             });
           });
         })
-        .catch(function () {}); // ব্যর্থ হলেও রিপ্লাই দেওয়ায় কোনো সমস্যা নেই, শুধু নোটিফিকেশন যাবে না
+        .catch(function () {});
     }
-
     function bindCommentForm(id) {
       var loginBtn = document.getElementById("comment-login-btn");
       if (loginBtn) {
@@ -678,7 +584,6 @@
           document.dispatchEvent(new CustomEvent("ar:open-login"));
         });
       }
-
       var form = document.getElementById("comment-form");
       if (form && dbReady() && authReady()) {
         form.addEventListener("submit", function (e) {
@@ -690,13 +595,11 @@
           if (!text) return;
           var user = firebase.auth().currentUser;
           if (!user) return;
-
           if (cooldownRemainingSec() > 0) {
             if (msg) msg.textContent = "একটু অপেক্ষা করুন (" + cooldownRemainingSec() + " সেকেন্ড), তারপর আবার চেষ্টা করুন।";
             return;
           }
           if (msg) msg.textContent = "";
-
           var name = user.displayName || (user.email ? user.email.split("@")[0] : "ব্যবহারকারী");
           var newKey = window.rtdb.ref("postComments/" + id).push().key;
           var updates = {};
@@ -708,7 +611,6 @@
           };
           updates["users/" + user.uid + "/lastCommentAt"] = firebase.database.ServerValue.TIMESTAMP;
           updates["postStats/" + id + "/comments"] = increment(1);
-
           submitBtn.disabled = true;
           window.rtdb
             .ref()
@@ -730,12 +632,8 @@
             });
         });
       }
-
-      // কমেন্ট-লিস্টে "উত্তর দিন" বাটন ও রিপ্লাই ফর্ম — লিস্ট re-render হলেও
-      // এই লিসেনার একবারই বসানো হয় (event delegation), তাই সবসময় কাজ করবে
       var list = document.getElementById("comment-list");
       if (!list) return;
-
       list.addEventListener("click", function (e) {
         var replyBtn = e.target.closest(".c-reply-btn");
         if (replyBtn) {
@@ -753,7 +651,6 @@
           }
           return;
         }
-
         var deleteCommentBtn = e.target.closest("[data-delete-comment]");
         if (deleteCommentBtn) {
           if (!dbReady() || !authReady() || !firebase.auth().currentUser) return;
@@ -770,7 +667,6 @@
             });
           return;
         }
-
         var deleteReplyBtn = e.target.closest("[data-delete-reply]");
         if (deleteReplyBtn) {
           if (!dbReady() || !authReady() || !firebase.auth().currentUser) return;
@@ -781,7 +677,6 @@
           });
           return;
         }
-
         var reportCommentBtn = e.target.closest("[data-report-comment]");
         if (reportCommentBtn) {
           if (!authReady() || !firebase.auth().currentUser) {
@@ -803,7 +698,6 @@
           openReportSheet();
           return;
         }
-
         var reportReplyBtn = e.target.closest("[data-report-reply]");
         if (reportReplyBtn) {
           if (!authReady() || !firebase.auth().currentUser) {
@@ -825,7 +719,6 @@
           openReportSheet();
           return;
         }
-
         var editCommentBtn = e.target.closest("[data-edit-comment]");
         if (editCommentBtn) {
           var ecKey = editCommentBtn.dataset.editComment;
@@ -838,7 +731,6 @@
           }
           return;
         }
-
         var cancelCommentEditBtn = e.target.closest("[data-edit-comment-cancel]");
         if (cancelCommentEditBtn) {
           var ccKey = cancelCommentEditBtn.dataset.editCommentCancel;
@@ -846,7 +738,6 @@
           if (ccWrap) ccWrap.hidden = true;
           return;
         }
-
         var editReplyBtn = e.target.closest("[data-edit-reply]");
         if (editReplyBtn) {
           var erKey = editReplyBtn.dataset.editReply;
@@ -859,7 +750,6 @@
           }
           return;
         }
-
         var cancelReplyEditBtn = e.target.closest("[data-edit-reply-cancel]");
         if (cancelReplyEditBtn) {
           var crKey = cancelReplyEditBtn.dataset.editReplyCancel;
@@ -868,7 +758,6 @@
           return;
         }
       });
-
       list.addEventListener("submit", function (e) {
         var replyForm = e.target.closest(".c-reply-form");
         if (!replyForm) return;
@@ -884,12 +773,10 @@
         var btn = replyForm.querySelector("button");
         var text = input.value.trim();
         if (!text) return;
-
         if (cooldownRemainingSec() > 0) {
           alert("একটু অপেক্ষা করুন (" + cooldownRemainingSec() + " সেকেন্ড), তারপর আবার চেষ্টা করুন।");
           return;
         }
-
         var name = user.displayName || (user.email ? user.email.split("@")[0] : "ব্যবহারকারী");
         var newKey = window.rtdb.ref("commentReplies/" + id + "/" + commentKey).push().key;
         var updates = {};
@@ -900,7 +787,6 @@
           createdAt: firebase.database.ServerValue.TIMESTAMP,
         };
         updates["users/" + user.uid + "/lastCommentAt"] = firebase.database.ServerValue.TIMESTAMP;
-
         btn.disabled = true;
         window.rtdb
           .ref()
@@ -923,7 +809,6 @@
             btn.disabled = false;
           });
       });
-
       list.addEventListener("submit", function (e) {
         var editCommentForm = e.target.closest("[data-edit-comment-form-for]");
         if (editCommentForm) {
@@ -934,7 +819,6 @@
           var ecBtn = editCommentForm.querySelector("button[type=submit]");
           var newText = ecInput.value.trim();
           if (!newText) return;
-
           ecBtn.disabled = true;
           window.rtdb
             .ref("postComments/" + id + "/" + ecKey)
@@ -951,7 +835,6 @@
             });
           return;
         }
-
         var editReplyForm = e.target.closest("[data-edit-reply-form-for]");
         if (editReplyForm) {
           e.preventDefault();
@@ -962,7 +845,6 @@
           var erBtn = editReplyForm.querySelector("button[type=submit]");
           var newReplyText = erInput.value.trim();
           if (!newReplyText) return;
-
           erBtn.disabled = true;
           window.rtdb
             .ref("commentReplies/" + id + "/" + erParts[0] + "/" + erParts[1])
@@ -981,7 +863,6 @@
         }
       });
     }
-
     function renderReplyItem(commentKey, replyKey, rc, currentUid) {
       var name = rc.name || "ব্যবহারকারী";
       var letter = name.trim().charAt(0).toUpperCase();
@@ -1014,19 +895,16 @@
         "</div>"
       );
     }
-
     function renderCommentItem(key, c, currentUid) {
       var name = c.name || "ব্যবহারকারী";
       var letter = name.trim().charAt(0).toUpperCase();
       var when = c.createdAt ? agoOrDate(c.createdAt) : "";
       var isOwn = !!currentUid && c.uid === currentUid;
-
       var repliesObj = (state.repliesData && state.repliesData[key]) || null;
       var replyEntries = repliesObj
         ? Object.keys(repliesObj).map(function (k) { return [k, repliesObj[k]]; })
         : [];
       replyEntries.sort(function (a, b) { return (a[1].createdAt || 0) - (b[1].createdAt || 0); });
-
       return (
         '<div class="comment-item' + (isOwn ? " own" : "") + '" data-key="' + escHtml(key) + '">' +
         '<div class="c-head">' +
@@ -1069,35 +947,26 @@
         "</div>"
       );
     }
-
     function renderComments() {
       var list = document.getElementById("comment-list");
       var heading = document.getElementById("comments-heading");
       var countEl = document.getElementById("post-comment-count");
       var loadMoreBtn = document.getElementById("comment-load-more");
       if (!list) return;
-
       var val = state.commentsData;
       var loadedCount = val ? Object.keys(val).length : 0;
-      // পুরনো পোস্টে postStats/comments কাউন্টার নাও থাকতে পারে (নতুন ফিচার),
-      // তাই লোড হওয়া কমেন্টের চেয়ে কম সংখ্যা কখনো দেখানো হবে না
       var total = Math.max(state.commentsTotal != null ? state.commentsTotal : 0, loadedCount);
-
       if (heading) heading.textContent = total > 0 ? "কমেন্ট (" + fmtN(total) + ")" : "কমেন্ট";
       if (countEl) countEl.textContent = fmtN(total);
-
       if (!val) {
         list.innerHTML = '<p class="comment-empty">এখনো কোনো মন্তব্য নেই। প্রথম মন্তব্যটি আপনিই করুন!</p>';
         if (loadMoreBtn) loadMoreBtn.hidden = true;
         return;
       }
-
       var entries = Object.keys(val).map(function (k) { return [k, val[k]]; });
       entries.sort(function (a, b) { return (b[1].createdAt || 0) - (a[1].createdAt || 0); });
-
       var currentUid = authReady() && firebase.auth().currentUser ? firebase.auth().currentUser.uid : null;
       list.innerHTML = entries.map(function (e) { return renderCommentItem(e[0], e[1], currentUid); }).join("");
-
       if (loadMoreBtn) {
         var moreRemain = total - loadedCount;
         if (moreRemain > 0) {
@@ -1108,7 +977,6 @@
         }
       }
     }
-
     function subscribeComments(id) {
       if (state.commentsRef && state.commentsHandler) {
         state.commentsRef.off("value", state.commentsHandler);
@@ -1123,7 +991,6 @@
       };
       state.commentsRef.on("value", state.commentsHandler);
     }
-
     function bindLoadMoreComments(id) {
       var btn = document.getElementById("comment-load-more");
       if (!btn) return;
@@ -1132,11 +999,9 @@
         subscribeComments(id);
       });
     }
-
     function listenComments(id) {
       if (!dbReady()) return;
       subscribeComments(id);
-
       state.repliesRef = window.rtdb.ref("commentReplies/" + id);
       state.repliesHandler = function (snap) {
         state.repliesData = snap.val();
@@ -1144,8 +1009,6 @@
       };
       state.repliesRef.on("value", state.repliesHandler);
     }
-
-    // ---------- লেখার নিচের অংশ: কেন গুরুত্বপূর্ণ (post.whyImportant), ট্যাগ (post.tags), মতামত কার্ড ----------
     function removeExtras() {
       var old = document.getElementById("post-extras");
       if (old && old.parentNode) old.parentNode.removeChild(old);
@@ -1182,21 +1045,16 @@
       var cta = document.getElementById("px-cta-btn");
       if (cta) cta.addEventListener("click", openCommentModal);
     }
-
-    // ---------- মূল রেন্ডার ----------
     function render(id, post) {
-      cleanup(); // আগের পোস্টের লিসেনার/বাইন্ডিং সরিয়ে দেওয়া
-
+      cleanup();
       var actionsMount = document.getElementById("post-actions-mount");
       if (!actionsMount || !commentModalBody) return;
-
       state.postId = id;
       state.post = post;
       state.liked = false;
       state.saved = false;
       state.commentsPageSize = COMMENTS_PAGE_SIZE;
       state.commentsTotal = null;
-
       actionsMount.innerHTML =
         '<div class="post-actions">' +
         likeButtonHtml() +
@@ -1207,11 +1065,8 @@
         shareButtonHtml() +
         translateButtonHtml() +
         "</div>";
-
       renderExtras(post);
-
       commentModalBody.innerHTML = commentsSectionHtml();
-
       bindLikeButton(id);
       bindBookmarkButton(id);
       bindCommentButton();
@@ -1221,7 +1076,6 @@
       listenStats(id);
       listenComments(id);
       countViewOnce(id);
-
       if (window.bindTranslateButton) {
         window.bindTranslateButton(
           document.getElementById("translate-btn"),
@@ -1230,7 +1084,6 @@
         );
       }
     }
-
     function cleanup() {
       if (state.statsRef && state.statsHandler) state.statsRef.off("value", state.statsHandler);
       if (state.commentsRef && state.commentsHandler) state.commentsRef.off("value", state.commentsHandler);
@@ -1252,8 +1105,6 @@
       state.repliesHandler = null;
       state.docClickHandler = null;
     }
-
-    // যখনই লগইন/লগআউট হয়, কমেন্ট ফর্ম/হিন্ট রিফ্রেশ করার জন্য বর্তমান পোস্ট আবার রেন্ডার করা হয়
     document.addEventListener("ar:profile-updated", function () {
       if (state.postId && state.post) render(state.postId, state.post);
     });
@@ -1262,7 +1113,6 @@
         if (state.postId && state.post) render(state.postId, state.post);
       });
     }
-
     window.PostActions = { render: render, cleanup: cleanup };
   });
 })();

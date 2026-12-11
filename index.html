@@ -2,19 +2,21 @@
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
-<!-- Google Analytics + Ads (সেটিং: analytics.js) -->
-<script async src="/analytics.js?v=20261123"></script>
-
+<!-- Google Analytics (GA4) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-QBX3BF84E8"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-QBX3BF84E8');
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0a4a45">
-
 <title>AR News — সংবাদ, দ্রুত ও নির্ভরযোগ্য</title>
 <meta name="description" content="AR News — তথ্যভিত্তিক বাংলা সংবাদ। বিজ্ঞান, প্রযুক্তি, অর্থনীতি ও সমাজের খবর দ্রুত ও নির্ভরযোগ্যভাবে।">
-<link rel="canonical" href="https://arnews.info/">
+<link rel="canonical" href="https://arnews.info/feed.html">
 <link rel="icon" href="/logo.png">
-
 <script>
-/* পোস্টের ডিপ-লিংক (?post=ID বা #post/ID) হলে স্প্ল্যাশ বাদ দিয়ে সরাসরি ফিডে/পোস্টে */
 (function(){
   var s = location.search, h = location.hash;
   if (/[?&]post=/.test(s) || h.indexOf("#post/") === 0) {
@@ -22,269 +24,56 @@
   }
 })();
 </script>
-
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Tiro+Bangla&display=swap" rel="stylesheet">
-
-<style>
-:root{
-  --bg:#0a4a45;
-  --ring:#8fd8cf;
-  --ar:#0b3d91;
-  --brand:#0f766e;
-  --soft:#bfe6e1;
-}
-
-*{ box-sizing:border-box; }
-
-html, body{
-  width:100%;
-  height:100%;
-  margin:0;
-}
-
-body{
-  background:var(--bg);
-  overflow:hidden;
-  font-family:'Hind Siliguri', system-ui, sans-serif;
-}
-
-/* ========================= SPLASH ========================= */
-
-.splash{
-  position:relative;
-  width:100%;
-  height:100%;
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  justify-content:center;
-  text-align:center;
-  cursor:pointer;
-  user-select:none;
-  -webkit-tap-highlight-color:transparent;
-}
-
-/* ========================= LOGO ========================= */
-
-.brand{
-  position:relative;
-  width:136px;
-  height:136px;
-  border-radius:50%;
-  background:#ffffff;
-  border:4px solid var(--ring);
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  box-shadow:0 0 0 9px rgba(143,216,207,.16);
-  opacity:0;
-  transform:scale(.72);
-  animation:brand-in .7s cubic-bezier(.22,1,.36,1) forwards;
-}
-
-.brand::before{
-  content:"";
-  position:absolute;
-  width:112px;
-  height:112px;
-  border-radius:50%;
-  border:1px solid rgba(15,118,110,.25);
-}
-
-.ar{
-  position:absolute;
-  top:24px;
-  font-family:Arial, Helvetica, sans-serif;
-  font-size:50px;
-  line-height:1;
-  font-weight:800;
-  letter-spacing:-3px;
-  color:var(--ar);
-  opacity:0;
-  transform:translateY(10px);
-  animation:rise .55s cubic-bezier(.22,1,.36,1) .45s forwards;
-}
-
-.news{
-  position:absolute;
-  bottom:25px;
-  font-family:Arial, Helvetica, sans-serif;
-  font-size:18px;
-  line-height:1;
-  font-weight:700;
-  letter-spacing:4px;
-  text-transform:uppercase;
-  color:var(--brand);
-  opacity:0;
-  transform:translateY(-8px);
-  animation:rise .55s cubic-bezier(.22,1,.36,1) .65s forwards;
-}
-
-/* ========================= TEXT ========================= */
-
-.splash-rule{
-  width:38px;
-  height:3px;
-  margin-top:34px;
-  border-radius:10px;
-  background:var(--ring);
-  transform:scaleX(0);
-  animation:rule-in .45s ease 1.05s forwards;
-}
-
-.splash-title{
-  margin:18px 0 0;
-  padding:0 24px;
-  font-family:'Tiro Bangla', Georgia, serif;
-  font-size:26px;
-  line-height:1.4;
-  font-weight:400;
-  color:#ffffff;
-  opacity:0;
-  animation:fade .5s ease 1.2s forwards;
-}
-
-.splash-tag{
-  margin:6px 0 0;
-  font-size:14px;
-  letter-spacing:.4px;
-  color:var(--soft);
-  opacity:0;
-  animation:fade .5s ease 1.35s forwards;
-}
-
-/* ========================= BOTTOM ========================= */
-
-.splash-bottom{
-  position:absolute;
-  left:0;
-  right:0;
-  bottom:calc(64px + env(safe-area-inset-bottom, 0px));
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  gap:12px;
-}
-
-.progress{
-  width:148px;
-  height:3px;
-  border-radius:10px;
-  background:rgba(255,255,255,.22);
-  overflow:hidden;
-}
-
-.progress i{
-  display:block;
-  height:3px;
-  width:0;
-  background:#ffffff;
-  animation:fill 3.5s linear forwards;
-}
-
-.enter{
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  min-height:44px;
-  padding:0 18px;
-  font-size:15px;
-  font-weight:500;
-  color:var(--soft);
-  text-decoration:none;
-}
-
-.enter:hover,
-.enter:focus-visible{ color:#ffffff; }
-
-.domain{
-  position:absolute;
-  left:0;
-  right:0;
-  bottom:calc(24px + env(safe-area-inset-bottom, 0px));
-  text-align:center;
-  font-size:13px;
-  letter-spacing:.5px;
-  color:var(--soft);
-}
-
-/* ========================= ANIMATIONS ========================= */
-
-@keyframes brand-in{
-  0%  { opacity:0; transform:scale(.72) rotate(-8deg); }
-  70% { opacity:1; transform:scale(1.04) rotate(1deg); }
-  100%{ opacity:1; transform:scale(1) rotate(0); }
-}
-@keyframes rise{ to{ opacity:1; transform:translateY(0); } }
-@keyframes rule-in{ to{ transform:scaleX(1); } }
-@keyframes fade{ to{ opacity:1; } }
-@keyframes fill{ to{ width:100%; } }
-
-/* ========================= SMALL SCREENS ========================= */
-
-@media(max-height:560px){
-  .splash-bottom{ bottom:calc(52px + env(safe-area-inset-bottom, 0px)); }
-  .domain{ display:none; }
-}
-
-/* ========================= REDUCED MOTION ========================= */
-
-@media(prefers-reduced-motion:reduce){
-  .brand, .ar, .news, .splash-rule, .splash-title, .splash-tag{
-    animation:none!important;
-    opacity:1!important;
-    transform:none!important;
-  }
-  .progress i{ animation:none!important; width:100%; }
-}
+<style>:root{--bg:#0a4a45;--ring:#8fd8cf;--ar:#0b3d91;--brand:#0f766e;--soft:#bfe6e1;}*{box-sizing:border-box;}html,body{width:100%;height:100%;margin:0;}body{background:var(--bg);overflow:hidden;font-family:'Hind Siliguri',system-ui,sans-serif;}.splash{position:relative;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;}.brand{position:relative;width:136px;height:136px;border-radius:50%;background:#ffffff;border:4px solid var(--ring);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 9px rgba(143,216,207,.16);opacity:0;transform:scale(.72);animation:brand-in .7s cubic-bezier(.22,1,.36,1) forwards;}.brand::before{content:"";position:absolute;width:112px;height:112px;border-radius:50%;border:1px solid rgba(15,118,110,.25);}.ar{position:absolute;top:24px;font-family:Arial,Helvetica,sans-serif;font-size:50px;line-height:1;font-weight:800;letter-spacing:-3px;color:var(--ar);opacity:0;transform:translateY(10px);animation:rise .55s cubic-bezier(.22,1,.36,1) .45s forwards;}.news{position:absolute;bottom:25px;font-family:Arial,Helvetica,sans-serif;font-size:18px;line-height:1;font-weight:700;letter-spacing:4px;text-transform:uppercase;color:var(--brand);opacity:0;transform:translateY(-8px);animation:rise .55s cubic-bezier(.22,1,.36,1) .65s forwards;}.splash-rule{width:38px;height:3px;margin-top:34px;border-radius:10px;background:var(--ring);transform:scaleX(0);animation:rule-in .45s ease 1.05s forwards;}.splash-title{margin:18px 0 0;padding:0 24px;font-family:'Tiro Bangla',Georgia,serif;font-size:26px;line-height:1.4;font-weight:400;color:#ffffff;opacity:0;animation:fade .5s ease 1.2s forwards;}.splash-tag{margin:6px 0 0;font-size:14px;letter-spacing:.4px;color:var(--soft);opacity:0;animation:fade .5s ease 1.35s forwards;}.splash-bottom{position:absolute;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:12px;}.progress{width:148px;height:3px;border-radius:10px;background:rgba(255,255,255,.22);overflow:hidden;}.progress i{display:block;height:3px;width:0;background:#ffffff;animation:fill 3.5s linear forwards;}.enter{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;font-size:15px;font-weight:500;color:var(--soft);text-decoration:none;}.enter:hover,.enter:focus-visible{color:#ffffff;}.domain{position:absolute;left:0;right:0;bottom:calc(24px + env(safe-area-inset-bottom,0px));text-align:center;font-size:13px;letter-spacing:.5px;color:var(--soft);}@keyframes brand-in{0%{opacity:0;transform:scale(.72) rotate(-8deg);}70%{opacity:1;transform:scale(1.04) rotate(1deg);}100%{opacity:1;transform:scale(1) rotate(0);}}@keyframes rise{to{opacity:1;transform:translateY(0);}}@keyframes rule-in{to{transform:scaleX(1);}}@keyframes fade{to{opacity:1;}}@keyframes fill{to{width:100%;}}@media(max-height:560px){.splash-bottom{bottom:calc(52px + env(safe-area-inset-bottom,0px));}.domain{display:none;}}@media(prefers-reduced-motion:reduce){.brand,.ar,.news,.splash-rule,.splash-title,.splash-tag{animation:none!important;opacity:1!important;transform:none!important;}.progress i{animation:none!important;width:100%;}}.seo-links{position:absolute;left:0;right:0;bottom:calc(46px + env(safe-area-inset-bottom,0px));font-size:12px;color:var(--soft);opacity:.85}.seo-links a{color:var(--soft);text-decoration:none;padding:6px 4px}@media(max-height:560px){.seo-links{display:none}}
 </style>
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AR News">
+<meta property="og:locale" content="bn_BD">
+<meta property="og:title" content="AR News — সংবাদ, দ্রুত ও নির্ভরযোগ্য">
+<meta property="og:description" content="AR News — তথ্যভিত্তিক বাংলা সংবাদ। বিজ্ঞান, প্রযুক্তি, অর্থনীতি ও সমাজের খবর দ্রুত ও নির্ভরযোগ্যভাবে।">
+<meta property="og:url" content="https://arnews.info/feed.html">
+<meta property="og:image" content="https://arnews.info/logo.png">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="AR News — সংবাদ, দ্রুত ও নির্ভরযোগ্য">
+<meta name="twitter:description" content="AR News — তথ্যভিত্তিক বাংলা সংবাদ। বিজ্ঞান, প্রযুক্তি, অর্থনীতি ও সমাজের খবর দ্রুত ও নির্ভরযোগ্যভাবে।">
+<meta name="twitter:image" content="https://arnews.info/logo.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "NewsMediaOrganization", "name": "AR News", "url": "https://arnews.info/", "logo": {"@type": "ImageObject", "url": "https://arnews.info/logo.png"}, "sameAs": ["https://www.facebook.com/share/1dAHXAqhWX/", "https://x.com/AbdulRohimRire", "https://tiktok.com/@arnews7"], "@id": "https://arnews.info/#org"}, {"@type": "WebSite", "@id": "https://arnews.info/#website", "url": "https://arnews.info/", "name": "AR News", "inLanguage": "bn", "publisher": {"@id": "https://arnews.info/#org"}}]}</script>
 </head>
-
 <body>
-
 <div class="splash" id="splash">
-
   <div class="brand" role="img" aria-label="AR News">
     <span class="ar">AR</span>
     <span class="news">News</span>
   </div>
-
   <div class="splash-rule"></div>
-
   <h1 class="splash-title">সংবাদ, দ্রুত ও নির্ভরযোগ্য</h1>
   <p class="splash-tag">News, fast and reliable</p>
-
   <div class="splash-bottom">
     <div class="progress" aria-hidden="true"><i></i></div>
     <a class="enter" href="feed.html" id="enter">ট্যাপ করে এগিয়ে যান</a>
   </div>
-
+  <nav class="seo-links" aria-label="গুরুত্বপূর্ণ পাতা"><a href="feed.html">সর্বশেষ খবর</a> · <a href="about.html">আমাদের সম্পর্কে</a> · <a href="contact.html">যোগাযোগ</a> · <a href="privacy.html">প্রাইভেসি</a></nav>
   <div class="domain">arnews.info</div>
-
 </div>
-
 <noscript>
   <p style="position:absolute;top:16px;left:0;right:0;text-align:center;margin:0">
     <a href="feed.html" style="color:#bfe6e1">খবর পড়তে এখানে যান</a>
   </p>
 </noscript>
-
 <script>
 function goToFeed(){
-  /* replace: ব্যাক চাপলে আবার স্প্ল্যাশে ফিরে ৩.৫ সেকেন্ড আটকে থাকবে না; query/hash হারাবে না */
   window.location.replace("feed.html" + location.search + location.hash);
 }
-
 var timer = setTimeout(goToFeed, 3500);
-
-/* স্প্ল্যাশের যেকোনো জায়গায় ট্যাপ করলেই এগিয়ে যাবে */
 document.getElementById("splash").addEventListener("click", function (e) {
   e.preventDefault();
   clearTimeout(timer);
   goToFeed();
 });
 </script>
-
 </body>
 </html>

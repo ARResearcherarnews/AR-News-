@@ -2255,15 +2255,123 @@ async function handlePush(request, env, url) {
   return jsonRes({ ok: true, sent });
 }
 
-export default {
+
+// ============================================================
+// SEO: robots.txt, sitemap.xml, news-sitemap.xml, rss.xml + সিকিউরিটি হেডার + ক্যানোনিকাল রিডাইরেক্ট
+// ============================================================
+const xmlEsc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+
+async function recentPosts(limit) {
+  const q = `orderBy=${encodeURIComponent('"createdAt"')}&limitToLast=${limit}`;
+  const res = await fetch(`${DB}/posts.json?${q}`, { cf: { cacheTtl: 0 } });
+  if (!res.ok) throw new Error("db " + res.status);
+  const o = (await res.json()) || {};
+  return Object.entries(o)
+    .filter(([id, p]) => /^[\w-]+$/.test(id) && isPublished(p))
+    .map(([id, p]) => ({ id, p, t: Number(p.updatedAt || p.createdAt) || 0, c: Number(p.createdAt) || 0 }))
+    .sort((a, b) => b.c - a.c);
+}
+
+const XML_HEAD = '<?xml version="1.0" encoding="UTF-8"?>\n';
+
+async function buildSeoFile(kind) {
+  const list = await recentPosts(kind === "sitemap" ? 1000 : kind === "news" ? 200 : 40);
+  if (kind === "sitemap") {
+    const statics = ["", "feed.html", "about.html", "contact.html", "advertise.html", "privacy.html"];
+    let x = XML_HEAD + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
+    statics.forEach((u, i) => (x += `<url><loc>${SITE}/${u}</loc><changefreq>${i < 2 ? "hourly" : "monthly"}</changefreq><priority>${i === 0 ? "1.0" : i === 1 ? "0.9" : "0.4"}</priority></url>\n`));
+    list.forEach((r) => (x += `<url><loc>${SITE}/news/${r.id}.html</loc>${r.t ? `<lastmod>${new Date(r.t).toISOString()}</lastmod>` : ""}<changefreq>weekly</changefreq><priority>0.7</priority></url>\n`));
+    return { type: "application/xml; charset=UTF-8", body: x + "</urlset>\n" };
+  }
+  if (kind === "news") {
+    const cutoff = Date.now() - 48 * 3600 * 1000; // গুগল নিউজ সাইটম্যাপ: শুধু শেষ ৪৮ ঘণ্টা
+    let x = XML_HEAD + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">\n';
+    list.filter((r) => r.c >= cutoff).slice(0, 1000).forEach((r) => {
+      x += `<url><loc>${SITE}/news/${r.id}.html</loc><news:news><news:publication><news:name>AR News</news:name><news:language>bn</news:language></news:publication><news:publication_date>${new Date(r.c).toISOString()}</news:publication_date><news:title>${xmlEsc(r.p.title)}</news:title></news:news></url>\n`;
+    });
+    return { type: "application/xml; charset=UTF-8", body: x + "</urlset>\n" };
+  }
+  let x = XML_HEAD + `<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>AR News</title><link>${SITE}/</link><description>AR News — রিসার্চ-ভিত্তিক বাংলা সংবাদ</description><language>bn</language><atom:link href="${SITE}/rss.xml" rel="self" type="application/rss+xml"/>\n`;
+  list.forEach((r) => {
+    const d = String(r.p.description || r.p.body || "").replace(/\s+/g, " ").trim().slice(0, 300);
+    x += `<item><title>${xmlEsc(r.p.title)}</title><link>${SITE}/news/${r.id}.html</link><guid isPermaLink="true">${SITE}/news/${r.id}.html</guid><pubDate>${new Date(r.c).toUTCString()}</pubDate><description>${xmlEsc(d)}</description></item>\n`;
+  });
+  return { type: "application/rss+xml; charset=UTF-8", body: x + "</channel></rss>\n" };
+}
+
+async function seoFileResponse(kind, ctx) {
+  const cache = caches.default;
+  const key = new Request(`${SITE}/__seo/${kind}`);
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  try {
+    const f = await buildSeoFile(kind);
+    const res = new Response(f.body, { headers: { "content-type": f.type, "cache-control": "public, max-age=600, s-maxage=600" } });
+    ctx.waitUntil(cache.put(key, res.clone()));
+    return res;
+  } catch (e) {
+    return noCache(new Response("temporarily unavailable", { headers: { "content-type": "text/plain; charset=UTF-8" } }), 503);
+  }
+}
+
+function robotsTxt() {
+  return `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /login.html\nDisallow: /profile.html\nDisallow: /settings.html\nDisallow: /notifications.html\n\nSitemap: ${SITE}/sitemap.xml\nSitemap: ${SITE}/news-sitemap.xml\n`;
+}
+
+function withSecurityHeaders(res) {
+  const h = new Headers(res.headers);
+  if (!h.has("strict-transport-security")) h.set("strict-transport-security", "max-age=31536000; includeSubDomains");
+  h.set("x-content-type-options", "nosniff");
+  h.set("referrer-policy", "strict-origin-when-cross-origin");
+  h.set("permissions-policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  h.set("x-frame-options", "SAMEORIGIN");
+  h.set("cross-origin-opener-policy", "same-origin-allow-popups"); // Google লগইন পপআপের জন্য
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
+}
+
+// feed.html-এর <noscript id="seo-latest">-এ সর্বশেষ খবরের লিংক বসাই (ক্রলারের জন্য সাধারণ <a> লিংক; সবার জন্য একই)
+async function injectLatest(res) {
+  try {
+    const list = (await recentPosts(30)).slice(0, 20);
+    if (!list.length) return res;
+    const html = `<h2>সর্বশেষ খবর</h2><ul>${list.map((r) => `<li><a href="/news/${r.id}.html">${esc(r.p.title)}</a></li>`).join("")}</ul>`;
+    return new HTMLRewriter().on("noscript#seo-latest", { element(el) { el.setInnerContent(html, { html: true }); } }).transform(res);
+  } catch (e) {
+    return res;
+  }
+}
+
+const worker = {
   // cron: নিউজরুম (wrangler-এ triggers.crons যোগ করতে হবে)
   async scheduled(event, env, ctx) {
     ctx.waitUntil(runPush(env).catch(() => {})); // পুশ নোটিফিকেশন (নতুন খবর + সাপোর্ট রিপ্লাই)
     ctx.waitUntil(runNewsroom(env).catch((e) => flushStatus(env, { kind: "newsroom", ok: false, msg: "ব্যর্থ", error: String((e && e.message) || e).slice(0, 300) })));
   },
 
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
+    const res = await worker.route(request, env, ctx);
+    return withSecurityHeaders(res);
+  },
+
+  async route(request, env, ctx) {
     const url = new URL(request.url);
+
+    // www → apex (301)
+    if (url.hostname === "www.arnews.info") return Response.redirect(`${SITE}${url.pathname}${url.search}`, 301);
+
+    // ক্যানোনিকাল রিডাইরেক্ট
+    if (url.pathname === "/index.html") return Response.redirect(`${SITE}/${url.search}`, 301);
+    if (url.pathname === "/feed") return Response.redirect(`${SITE}/feed.html${url.search}`, 301);
+    const nm = url.pathname.match(/^\/news\/([\w-]+)\/?$/);
+    if (nm) return Response.redirect(`${SITE}/news/${nm[1]}.html`, 301);
+
+    // SEO ফাইল
+    if (request.method === "GET" || request.method === "HEAD") {
+      if (url.pathname === "/robots.txt") return new Response(robotsTxt(), { headers: { "content-type": "text/plain; charset=UTF-8", "cache-control": "public, max-age=3600" } });
+      if (url.pathname === "/sitemap.xml") return seoFileResponse("sitemap", ctx);
+      if (url.pathname === "/news-sitemap.xml") return seoFileResponse("news", ctx);
+      if (url.pathname === "/rss.xml") return seoFileResponse("rss", ctx);
+    }
 
     // পুশ নোটিফিকেশন API (লগইন করা ইউজার)
     if (url.pathname.startsWith("/api/push/")) {
@@ -2282,6 +2390,8 @@ export default {
     if (postId && /^[\w-]+$/.test(postId)) {
       return Response.redirect(`${SITE}/news/${postId}.html`, 301);
     }
+
+    if (url.pathname === "/feed.html" && request.method === "GET") return injectLatest(await env.ASSETS.fetch(request));
 
     // /news/ID  বা  /news/ID.html — সবার জন্য একই
     const m = url.pathname.match(/^\/news\/([\w-]+?)(?:\.html)?\/?$/);
@@ -2302,3 +2412,5 @@ export default {
     return env.ASSETS.fetch(request);
   },
 };
+
+export default worker;

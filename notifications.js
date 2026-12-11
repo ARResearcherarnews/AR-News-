@@ -1,54 +1,36 @@
-/* notifications.js — নোটিফিকেশন বেল আইকন
-   হেডারে লগইন করা থাকলে প্রোফাইল/অ্যাভাটার বাটনের বাম পাশে বেল আইকন দেখা যায়
-   (feed.html-এ #notif-btn, CSS-এ .visible ক্লাস দিয়ে toggle হয়)।
-   চাপ দিলে Full Story পেজের মতোই একই .detail-overlay কাঠামোয় একটা ফুল-স্ক্রিন
-   পেজ খোলে, দুটো সেকশন নিয়ে:
-   1) আসল ব্যক্তিগত নোটিফিকেশন — কেউ আপনার মন্তব্যে উত্তর দিলে (post.js থেকে
-      users/{uid}/notifications-এ লেখা হয়), লগইন করা থাকলেই দেখা যাবে।
-   2) সাম্প্রতিক আপলোড হওয়া পোস্টের তালিকা (সবার জন্য)।
-   কোনো একটায় চাপ দিলে সরাসরি সেই পোস্টের Full Story (#post/ID) খুলে যায়।
-   ডিজাইন: দুটো তালিকা এক সময়-ক্রমের তালিকায় মিলিয়ে দেখানো হয়; ওপরে ফিল্টার (সব / কমেন্ট / নতুন পোস্ট)। */
 (function () {
   "use strict";
-
   var LAST_SEEN_POSTS_KEY = "ar-notif-last-seen";
   var MAX_POSTS = 20;
   var MAX_NOTIFS = 30;
-
   function ready(fn) {
     if (document.readyState !== "loading") fn();
     else document.addEventListener("DOMContentLoaded", fn);
   }
-
   function escHtml(str) {
-    var div = document.createElement("div");
-    div.textContent = str == null ? "" : str;
-    return div.innerHTML;
+    return String(str == null ? "" : str).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
   }
-
   ready(function () {
     var notifBtn = document.getElementById("notif-btn");
     var notifDot = document.getElementById("notif-dot");
     var overlay = document.getElementById("notif-overlay");
     var body = document.getElementById("notif-body");
     var backBtn = document.getElementById("notif-back");
-
     if (!notifBtn || !overlay || !body) return;
-
     var myNotifsRef = null;
     var myNotifsHandler = null;
-    var myNotifsData = null; // { notifId: {...} }
-    var activeFilter = "all"; // all | reply | post
-    var seenAtOpen = 0;       // পেজ খোলার সময় শেষ দেখা পোস্টের সময় (নতুন পোস্টে লাল ডট দেখাতে)
-    var unreadAtOpen = {};    // পেজ খোলার সময় যেগুলো অপঠিত ছিল (খোলা থাকা অবস্থায় ডট থাকে)
-
+    var myNotifsData = null;
+    var activeFilter = "all";
+    var seenAtOpen = 0;
+    var unreadAtOpen = {};
     function authReady() {
       return !!(window.firebase && firebase.auth);
     }
     function dbReady() {
       return !!window.rtdb;
     }
-
     function formatWhen(ts) {
       if (window.formatDate) return window.formatDate(ts);
       try {
@@ -57,8 +39,6 @@
         return "";
       }
     }
-
-    // ---------- সাম্প্রতিক পোস্ট (সবার জন্য) ----------
     function getLastSeenPosts() {
       try {
         return parseInt(localStorage.getItem(LAST_SEEN_POSTS_KEY), 10) || 0;
@@ -78,13 +58,10 @@
         .sort(function (a, b) { return (b[1].createdAt || 0) - (a[1].createdAt || 0); })
         .slice(0, MAX_POSTS);
     }
-
-    // ---------- ব্যক্তিগত নোটিফিকেশন (শুধু লগইন করা থাকলে) ----------
     function unreadNotifCount() {
       if (!myNotifsData) return 0;
       return Object.keys(myNotifsData).filter(function (k) { return !myNotifsData[k].read; }).length;
     }
-
     function subscribeMyNotifications(uid) {
       unsubscribeMyNotifications();
       if (!dbReady()) return;
@@ -96,15 +73,12 @@
       };
       myNotifsRef.on("value", myNotifsHandler);
     }
-
     function unsubscribeMyNotifications() {
       if (myNotifsRef && myNotifsHandler) myNotifsRef.off("value", myNotifsHandler);
       myNotifsRef = null;
       myNotifsHandler = null;
       myNotifsData = null;
     }
-
-    // মার্ক-অল-রিড: পেজ খোলার সময় বর্তমানে লোড হওয়া সব নোটিফিকেশন পড়া হয়ে গেছে ধরে নেওয়া হয়
     function markAllNotifsRead(uid) {
       if (!dbReady() || !myNotifsData) return;
       var updates = {};
@@ -113,16 +87,12 @@
       });
       if (Object.keys(updates).length) window.rtdb.ref().update(updates).catch(function () {});
     }
-
-    // ---------- বেল আইকনের উপর লাল ডট ----------
     function refreshDot() {
       var unread = unreadNotifCount();
       var posts = sortedPosts();
       var newPostAvailable = posts.length && posts[0][1].createdAt > getLastSeenPosts();
       notifDot.classList.toggle("visible", unread > 0 || !!newPostAvailable);
     }
-
-    // ---------- হেডারের বেল আইকন লগইন থাকলেই দেখাবে ----------
     function reflectVisibility(user) {
       notifBtn.classList.toggle("visible", !!user);
       if (user) {
@@ -132,7 +102,6 @@
       }
       refreshDot();
     }
-
     function ic(d, fill) { return '<svg viewBox="0 0 24 24" fill="' + (fill || "none") + '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + "</svg>"; }
     var ICON_LIKE = ic('<path d="M12 20.5s-8-4.7-8-10.6A4.4 4.4 0 0 1 12 7.4a4.4 4.4 0 0 1 8 2.5c0 5.9-8 10.6-8 10.6z"/>', "currentColor");
     var ICON_CMT = ic('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z"/>');
@@ -140,8 +109,6 @@
     var ICON_BELL = ic('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/>');
     var ICON_CHEV = ic('<path d="m9 6 6 6-6 6"/>');
     var ICON_GEAR = ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>');
-
-    // নোটিফিকেশনের ধরন (n.type): like | comment | reply | follow | system — না থাকলে "reply" (post.js যেটা লেখে)
     var TYPES = {
       like:    { cls: "lk", icon: ICON_LIKE,   filter: "like",    tail: "আপনার একটি পোস্টে লাইক করেছেন।" },
       comment: { cls: "cm", icon: ICON_CMT,    filter: "comment", tail: "আপনার পোস্টে কমেন্ট করেছেন।" },
@@ -150,7 +117,6 @@
       system:  { cls: "sy", icon: ICON_BELL,   filter: "system",  tail: "" }
     };
     var FILTERS = [["all", "সব"], ["like", "পছন্দ"], ["comment", "কমেন্ট"], ["follow", "ফলো"], ["system", "সিস্টেম"]];
-
     function thumbHtml(postId, unread) {
       var p = postId ? (window.postsById || {})[postId] : null;
       var url = p && p.imageUrl;
@@ -160,9 +126,7 @@
       }
       return '<span class="notif-chev">' + ICON_CHEV + (unread ? '<span class="notif-unread-dot"></span>' : "") + "</span>";
     }
-
     function itemHtml(o) {
-      // o: { cls, icon, avatar, avatarImg, name, tail, quote, when, postId, unread, key }
       var open = o.postId ? '<a class="notif-item" href="#post/' + encodeURIComponent(o.postId) + '"' : '<div class="notif-item"';
       var close = o.postId ? "</a>" : "</div>";
       return (
@@ -176,7 +140,6 @@
         "</div>" + thumbHtml(o.postId, o.unread) + close
       );
     }
-
     function personalItem(key, n) {
       var t = TYPES[n.type] || TYPES.reply;
       var system = t === TYPES.system;
@@ -194,8 +157,6 @@
         })
       };
     }
-
-    // নতুন পোস্ট প্রকাশিত হয়েছে — "সিস্টেম" ধরনের
     function postItem(entry) {
       var id = entry[0], post = entry[1];
       var when = post.createdAt && window.formatDate ? window.formatDate(post.createdAt) : "";
@@ -211,25 +172,18 @@
         })
       };
     }
-
-    // প্রতি ৭–৮টি আইটেমের পর বিজ্ঞাপন (feed.html-এর window.arAds); না থাকলে শুধু আইটেম
     function withAds(htmlList) {
       return window.arAds && window.arAds.interleave ? window.arAds.interleave(htmlList) : htmlList.join("");
     }
-
-    // ---------- পুরো পেজ রেন্ডার ----------
     function renderBody() {
       var user = authReady() ? firebase.auth().currentUser : null;
       var items = [];
-
       if (user && myNotifsData) {
         Object.keys(myNotifsData).forEach(function (k) { items.push(personalItem(k, myNotifsData[k])); });
       }
       sortedPosts().forEach(function (e) { items.push(postItem(e)); });
       items.sort(function (a, b) { return b.ts - a.ts; });
-
       var shown = items.filter(function (it) { return activeFilter === "all" || it.type === activeFilter; });
-
       body.innerHTML =
         '<div class="notif-head"><h1 class="notif-title">নোটিফিকেশন</h1>' +
         '<button type="button" class="notif-gear" aria-label="সেটিংস">' + ICON_GEAR + "</button></div>" +
@@ -241,7 +195,6 @@
           ? '<div class="notif-list">' + withAds(shown.map(function (it) { return it.html; })) + "</div>"
           : '<p class="notif-empty">এখনো কোনো নোটিফিকেশন নেই।</p>');
     }
-
     function openNotifications() {
       if (!overlay.classList.contains("open")) {
         seenAtOpen = getLastSeenPosts();
@@ -251,24 +204,19 @@
       renderBody();
       overlay.classList.add("open");
       overlay.scrollTop = 0;
-
       var user = authReady() ? firebase.auth().currentUser : null;
       if (user) markAllNotifsRead(user.uid);
-
       var posts = sortedPosts();
       if (posts.length) setLastSeenPosts(posts[0][1].createdAt || Date.now());
       notifDot.classList.remove("visible");
     }
-
     function closeNotifications() {
       overlay.classList.remove("open");
     }
-
     function route() {
       if (location.hash === "#notifications") openNotifications();
       else closeNotifications();
     }
-
     body.addEventListener("click", function (e) {
       if (e.target.closest && e.target.closest(".notif-gear")) { location.hash = "settings"; return; }
       var chip = e.target.closest ? e.target.closest(".notif-chip") : null;
@@ -281,19 +229,15 @@
     });
     if (backBtn) backBtn.addEventListener("click", function () { history.back(); });
     window.addEventListener("hashchange", route);
-
-    // পোস্ট তালিকা লোড/আপডেট হলে ডট রিফ্রেশ ও পেজ খোলা থাকলে বডি রিফ্রেশ
     document.addEventListener("ar:posts-ready", function () {
       refreshDot();
       if (overlay.classList.contains("open")) renderBody();
     });
-
     if (authReady()) {
       firebase.auth().onAuthStateChanged(function (user) {
         reflectVisibility(user);
       });
     }
-
     if (location.hash === "#notifications") route();
   });
 })();
