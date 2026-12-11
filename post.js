@@ -657,6 +657,17 @@
           createdAt: firebase.database.ServerValue.TIMESTAMP,
           read: false,
         })
+        .then(function () {
+          // অ্যাপে পুশ নোটিফিকেশন পাঠাতে Worker-কে জানানো (ব্যর্থ হলেও সমস্যা নেই)
+          if (!fromUser.getIdToken) return;
+          return fromUser.getIdToken().then(function (tok) {
+            return fetch("/api/push/reply", {
+              method: "POST",
+              headers: { "content-type": "application/json", authorization: "Bearer " + tok },
+              body: JSON.stringify({ toUid: parentComment.uid, notifId: notifKey }),
+            });
+          });
+        })
         .catch(function () {}); // ব্যর্থ হলেও রিপ্লাই দেওয়ায় কোনো সমস্যা নেই, শুধু নোটিফিকেশন যাবে না
     }
 

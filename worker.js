@@ -26,10 +26,22 @@ const fmtDate = (ms) =>
 
 async function getPost(id) {
   if (!/^[\w-]+$/.test(id)) return null;
-  const res = await fetch(`${DB}/posts/${id}.json`);
-  if (!res.ok) return null;
-  const p = await res.json();
-  return isPublished(p) ? p : null;
+  // Firebase-এ সাময়িক সমস্যা হলে ৩ বার চেষ্টা; তবুও না হলে ত্রুটি ছুড়ি (৪০৪ নয়!) — যাতে "নেই" ভেবে ভুল পেজ ক্যাশ না হয়
+  for (let i = 0; i < 3; i++) {
+    try {
+      const res = await fetch(`${DB}/posts/${id}.json`, {
+        headers: { "cache-control": "no-cache" },
+        cf: { cacheTtl: -1, cacheEverything: false }, // Cloudflare-এর ক্যাশ এড়িয়ে সবসময় সতেজ তথ্য
+      });
+      if (res.ok) {
+        const p = await res.json();
+        return isPublished(p) ? p : null;
+      }
+      if (res.status < 500 && res.status !== 429) return null; // ৪০১/৪০৩/৪০৪ ইত্যাদি = সত্যিই নেই/অনুমতি নেই
+    } catch (e) { /* নেটওয়ার্ক ত্রুটি — আবার চেষ্টা */ }
+    await new Promise((r) => setTimeout(r, 250 * (i + 1)));
+  }
+  throw new Error("firebase unavailable");
 }
 
 function pageHTML(id, p, related = "") {
@@ -135,9 +147,23 @@ function htmlResponse(html) {
     status: 200,
     headers: {
       "content-type": "text/html; charset=UTF-8",
-      "cache-control": "public, max-age=300",
+      // ব্রাউজারে ১ মিনিট, Cloudflare-এ ১ মিনিট — নতুন/সম্পাদিত পোস্ট প্রায় সাথে সাথে দেখা যায়
+      "cache-control": "public, max-age=60, s-maxage=60",
+      "cloudflare-cdn-cache-control": "max-age=60",
     },
   });
+}
+
+// "পাওয়া যায়নি / সাময়িক ত্রুটি" কখনোই ক্যাশ হবে না — না হলে নতুন পোস্টের ৪০৪ ঘণ্টার পর ঘণ্টা আটকে থাকতে পারে
+function noCache(res, status) {
+  const h = new Headers(res.headers);
+  h.set("cache-control", "no-store, no-cache, must-revalidate, max-age=0");
+  h.set("cloudflare-cdn-cache-control", "no-store");
+  h.set("cdn-cache-control", "no-store");
+  h.delete("etag");
+  h.delete("last-modified");
+  if (status === 503) h.set("retry-after", "5");
+  return new Response(res.body, { status: status || res.status, headers: h });
 }
 
 // ============================================================
@@ -826,7 +852,7 @@ async function fbTokenFetch(env) {
     "." +
     enc({
       iss: sa.client_email,
-      scope: "https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email",
+      scope: "https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/firebase.messaging",
       aud: "https://oauth2.googleapis.com/token",
       iat: now,
       exp: now + 3600,
@@ -2048,14 +2074,202 @@ async function nrHandle(env, input) {
   return { config: cfg, runs, monitor, themeInfo: NR_THEMES.map((x) => ({ key: x.key, bn: x.bn, en: x.en })), caps: { workersAi: !!(env.AI && env.AI_MODEL), image: !!(env.AI && env.IMGBB_API_KEY) } };
 }
 
+// =====================================================================
+// পুশ নোটিফিকেশন (Firebase Cloud Messaging, HTTP v1)
+// সার্ভিস অ্যাকাউন্ট = আগের FIREBASE_SA সিক্রেট (নতুন কোনো সিক্রেট লাগে না)।
+//  ১) নতুন খবর  → topic "news"            (cron: runPush → pushNewPosts)
+//  ২) সাপোর্ট রিপ্লাই → ওই ইউজারের টোকেন   (cron: runPush → pushSupportReplies)
+//  ৩) মন্তব্যের উত্তর → ওই ইউজারের টোকেন    (অ্যাপ/ওয়েব POST /api/push/reply ডাকে)
+// টোকেন থাকে users/{uid}/fcmTokens/{token} = সময়
+// অবস্থা থাকে pushState/… (ডুপ্লিকেট ঠেকাতে)
+// =====================================================================
+const PUSH_CHANNEL = "high_importance_channel";
+const PUSH_WINDOW_MS = 48 * 3600 * 1000; // এর চেয়ে পুরোনো পোস্টে পুশ যাবে না
+const PUSH_MAX_PER_RUN = 3;
+const trim = (s, n) => {
+  s = String(s || "").replace(/\s+/g, " ").trim();
+  return s.length > n ? s.slice(0, n - 1) + "…" : s;
+};
+
+function fcmProject(env) {
+  try { return JSON.parse(env.FIREBASE_SA).project_id || "ar-news-ai"; } catch (e) { return "ar-news-ai"; }
+}
+
+// একটা FCM মেসেজ পাঠায়। ফেরত: { ok, dead } — dead=true মানে টোকেনটা আর বৈধ নয়
+async function fcmSend(env, target, notification, data) {
+  const t = await fbToken(env);
+  const message = {
+    ...target, // { topic } বা { token }
+    notification: { title: notification.title, body: notification.body },
+    data: Object.fromEntries(Object.entries(data || {}).map(([k, v]) => [k, String(v)])),
+    android: { priority: "HIGH", notification: { channel_id: PUSH_CHANNEL } },
+  };
+  if (notification.image && /^https:\/\//i.test(notification.image) && notification.image.length <= 1500) {
+    message.notification.image = notification.image;
+  }
+  const res = await fetch(`https://fcm.googleapis.com/v1/projects/${fcmProject(env)}/messages:send`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${t}`, "content-type": "application/json" },
+    body: JSON.stringify({ message }),
+  });
+  if (res.ok) return { ok: true };
+  let txt = "";
+  try { txt = await res.text(); } catch (e) {}
+  const dead = res.status === 404 || /UNREGISTERED/.test(txt);
+  return { ok: false, dead, status: res.status, error: txt.slice(0, 300) };
+}
+
+// একজন ইউজারের সব টোকেনে পাঠায়; মৃত টোকেন মুছে ফেলে। ফেরত: সফল সংখ্যা
+async function pushToUser(env, uid, notification, data) {
+  const tokens = (await fb(env, "GET", `users/${encodeURIComponent(uid)}/fcmTokens`)) || {};
+  let sent = 0;
+  for (const tok of Object.keys(tokens).slice(0, 8)) {
+    const r = await fcmSend(env, { token: tok }, notification, data);
+    if (r.ok) sent++;
+    else if (r.dead) await fb(env, "DELETE", `users/${encodeURIComponent(uid)}/fcmTokens/${encodeURIComponent(tok)}`).catch(() => {});
+  }
+  return sent;
+}
+
+async function pushNewPosts(env) {
+  const now = Date.now();
+  const st = (await fb(env, "GET", "pushState")) || {};
+  const sent = st.sent || {};
+  const q = `orderBy=${encodeURIComponent('"createdAt"')}&startAt=${now - PUSH_WINDOW_MS}&`;
+  const posts = (await fb(env, "GET", "posts", undefined, q)) || {};
+  const list = Object.entries(posts)
+    .filter(([id, p]) => isPublished(p))
+    .sort((a, b) => Number(a[1].createdAt || 0) - Number(b[1].createdAt || 0));
+
+  const updates = {};
+  // প্রথমবার: পুরোনো পোস্টে পুশ না পাঠিয়ে শুধু "পাঠানো" ধরে রাখি
+  if (!st.init) {
+    for (const [id] of list) updates[`pushState/sent/${id}`] = now;
+    updates["pushState/init"] = now;
+    await fb(env, "PATCH", "", updates);
+    return { init: true, marked: list.length };
+  }
+
+  // পুরোনো এন্ট্রি ছাঁটাই (৭ দিনের বেশি)
+  for (const [id, at] of Object.entries(sent)) if (now - Number(at) > 7 * 86400000) updates[`pushState/sent/${id}`] = null;
+
+  const fresh = list.filter(([id]) => !sent[id]);
+  let sentCount = 0;
+  // অনেকগুলো একসাথে হলে শুধু সবচেয়ে নতুন কয়েকটা পাঠাই, বাকিগুলো "পাঠানো" ধরি
+  const toSend = fresh.slice(-PUSH_MAX_PER_RUN);
+  for (const [id] of fresh) if (!toSend.some(([x]) => x === id)) updates[`pushState/sent/${id}`] = now;
+
+  for (const [id, p] of toSend) {
+    // এক রানে একবারই — যে আগে "ক্লেইম" করতে পারে সে-ই পাঠায়
+    const claim = await fbTxn(env, `pushState/sent/${id}`, (cur) => (cur ? undefined : now));
+    if (!claim.committed) continue;
+    const r = await fcmSend(
+      env,
+      { topic: "news" },
+      { title: "নতুন খবর", body: trim(p.title, 140), image: p.imageUrl },
+      { type: "new_post", postId: id, category: p.category || "" }
+    );
+    if (r.ok) sentCount++;
+    else {
+      updates[`pushState/sent/${id}`] = null; // পরের রানে আবার চেষ্টা
+      updates["pushState/lastError"] = { at: now, status: r.status || 0, msg: r.error || "" };
+    }
+  }
+  if (Object.keys(updates).length) await fb(env, "PATCH", "", updates);
+  return { sent: sentCount, fresh: fresh.length };
+}
+
+async function pushSupportReplies(env) {
+  const now = Date.now();
+  const st = (await fb(env, "GET", "pushState")) || {};
+  if (!st.supportSince) {
+    await fb(env, "PATCH", "", { "pushState/supportSince": now });
+    return { init: true };
+  }
+  const since = Number(st.supportSince) - 60000;
+  const q = `orderBy=${encodeURIComponent('"meta/lastMessageAt"')}&startAt=${since}&`;
+  const chats = (await fb(env, "GET", "chats", undefined, q)) || {};
+  let sent = 0;
+  for (const [uid, c] of Object.entries(chats)) {
+    const m = (c && c.meta) || {};
+    const at = Number(m.lastMessageAt || 0);
+    if (m.lastSender !== "admin" || !at) continue;
+    const claim = await fbTxn(env, `pushState/support/${uid}`, (cur) => (Number(cur || 0) >= at ? undefined : at));
+    if (!claim.committed) continue;
+    sent += await pushToUser(env, uid, { title: "সাপোর্ট থেকে উত্তর এসেছে", body: trim(m.lastMessage, 140) }, { type: "support" });
+  }
+  await fb(env, "PATCH", "", { "pushState/supportSince": now });
+  return { sent };
+}
+
+async function runPush(env) {
+  if (!env.FIREBASE_SA) return;
+  try { await pushNewPosts(env); } catch (e) { await fb(env, "PATCH", "", { "pushState/lastError": { at: Date.now(), msg: "posts: " + String((e && e.message) || e).slice(0, 200) } }).catch(() => {}); }
+  try { await pushSupportReplies(env); } catch (e) { await fb(env, "PATCH", "", { "pushState/lastError": { at: Date.now(), msg: "support: " + String((e && e.message) || e).slice(0, 200) } }).catch(() => {}); }
+}
+
+// লগইন করা যেকোনো ইউজারের টোকেন যাচাই (অ্যাডমিন হওয়া জরুরি নয়)
+async function verifyUser(request, env) {
+  const auth = request.headers.get("authorization") || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  if (!token || !env.FIREBASE_API_KEY) return null;
+  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${env.FIREBASE_API_KEY}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ idToken: token }),
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  return (data.users && data.users[0]) || null;
+}
+
+// POST /api/push/reply  { toUid, notifId }  — রিপ্লাইয়ের নোটিফিকেশন লেখার পর ক্লায়েন্ট ডাকে
+async function handlePush(request, env, url) {
+  if (request.method !== "POST") return jsonRes({ error: "POST ব্যবহার করুন" }, 405);
+  if (!env.FIREBASE_SA) return jsonRes({ error: "FIREBASE_SA সেট করা নেই" }, 500);
+  const me = await verifyUser(request, env);
+  if (!me) return jsonRes({ error: "লগইন দরকার" }, 401);
+  if (url.pathname !== "/api/push/reply") return jsonRes({ error: "অজানা পথ" }, 404);
+
+  let body = {};
+  try { body = await request.json(); } catch (e) {}
+  const toUid = String(body.toUid || "");
+  const notifId = String(body.notifId || "");
+  if (!/^[\w-]+$/.test(toUid) || !/^[\w-]+$/.test(notifId)) return jsonRes({ error: "ভুল তথ্য" }, 400);
+
+  const path = `users/${toUid}/notifications/${notifId}`;
+  const n = await fb(env, "GET", path);
+  const now = Date.now();
+  if (!n || n.type !== "reply" || n.fromUid !== me.localId || n.pushedAt) return jsonRes({ ok: true, skipped: true });
+  if (now - Number(n.createdAt || 0) > 10 * 60000) return jsonRes({ ok: true, skipped: "old" });
+
+  const claim = await fbTxn(env, `${path}/pushedAt`, (cur) => (cur ? undefined : now));
+  if (!claim.committed) return jsonRes({ ok: true, skipped: true });
+
+  const sent = await pushToUser(
+    env,
+    toUid,
+    { title: `${trim(n.fromName || "কেউ", 40)} আপনার মন্তব্যের উত্তর দিয়েছেন`, body: `“${trim(n.text, 120)}”` },
+    { type: "reply", postId: n.postId || "", commentId: n.commentId || "" }
+  );
+  return jsonRes({ ok: true, sent });
+}
+
 export default {
   // cron: নিউজরুম (wrangler-এ triggers.crons যোগ করতে হবে)
   async scheduled(event, env, ctx) {
+    ctx.waitUntil(runPush(env).catch(() => {})); // পুশ নোটিফিকেশন (নতুন খবর + সাপোর্ট রিপ্লাই)
     ctx.waitUntil(runNewsroom(env).catch((e) => flushStatus(env, { kind: "newsroom", ok: false, msg: "ব্যর্থ", error: String((e && e.message) || e).slice(0, 300) })));
   },
 
   async fetch(request, env) {
     const url = new URL(request.url);
+
+    // পুশ নোটিফিকেশন API (লগইন করা ইউজার)
+    if (url.pathname.startsWith("/api/push/")) {
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request) });
+      return withCors(request, await handlePush(request, env, url));
+    }
 
     // AI অ্যাডমিন API (লগইন করা অ্যাডমিন ছাড়া কাজ করে না)
     if (url.pathname.startsWith("/api/ai/")) {
@@ -2074,13 +2288,15 @@ export default {
     if (m) {
       const res = await env.ASSETS.fetch(request);
       if (res.status !== 404) return res;
+      // স্ট্যাটিক ফাইল নেই (নতুন পোস্ট) → Firebase থেকে সাথে সাথে পেজ বানাই
       try {
         const post = await getPost(m[1]);
         if (post) return htmlResponse(pageHTML(m[1], post));
+        return noCache(res, 404); // সত্যিই নেই (বা অপ্রকাশিত) — ক্যাশ ছাড়া ৪০৪
       } catch (e) {
-        // Firebase সমস্যা হলে আসল ৪০৪ই যাবে
+        // Firebase সাময়িক সমস্যা: ৪০৪ নয়, ক্যাশহীন ৫০৩ — ব্রাউজার/বট পরে আবার চেষ্টা করবে
+        return noCache(new Response("সাময়িক সমস্যা, কিছুক্ষণ পর আবার চেষ্টা করুন।", { headers: { "content-type": "text/plain; charset=UTF-8" } }), 503);
       }
-      return res;
     }
 
     return env.ASSETS.fetch(request);
