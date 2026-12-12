@@ -1,12 +1,18 @@
 name: Build news pages
 
+# দায়িত্ব: শুধু স্ট্যাটিক /news/*.html স্ন্যাপশট (+ ফলব্যাক sitemap.fallback.xml)।
+# লাইভ sitemap/news-sitemap/rss/robots এবং AI নিউজরুম/পুশ চালায় Cloudflare Worker (cron প্রতি ১৫ মিনিটে)।
+# সময়: GitHub cron সবসময় UTC। ঘণ্টার শুরুর ভিড় এড়াতে :12 ও :42 — নিউজরুমের স্লট (ঢাকা-সময়ের ঘণ্টার শুরু) প্রকাশ করার পরের ধাপে এটি ধরে ফেলে।
 on:
   schedule:
-    - cron: "*/30 * * * *"   # প্রতি ৩০ মিনিটে
-  workflow_dispatch:          # হাতে চালানোর বাটন
+    - cron: "12,42 * * * *"
+  workflow_dispatch:
   push:
     paths:
       - "build-news.mjs"
+      - "news-template.mjs"
+      - "article-core.js"
+      - "seo-xml.mjs"
 
 permissions:
   contents: write
@@ -18,6 +24,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -25,18 +32,33 @@ jobs:
         with:
           node-version: 20
 
-      - name: Generate pages and sitemap
+      # অফলাইন টেস্ট (নেটওয়ার্ক/Firebase লাগে না) — ভাঙা টেমপ্লেট দিয়ে কখনো সব পেজ বদলানো হবে না
+      - name: Self-test
+        if: ${{ hashFiles('tests/*.test.mjs') != '' }}
+        run: node --test tests/*.test.mjs
+
+      # ব্যর্থ হলে news/ অক্ষত থাকে (build-news.mjs আগে অস্থায়ী ফোল্ডারে বানায়, শূন্য/সন্দেহজনক ডেটায় থেমে যায়)
+      - name: Generate pages
         run: node build-news.mjs
 
       - name: Commit changes
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A news sitemap.xml
+          git add -A news sitemap.fallback.xml
           if git diff --cached --quiet; then
             echo "No changes"
-          else
-            git commit -m "Update news pages and sitemap"
-            git push
+            exit 0
           fi
-          
+          git commit -m "Update news pages and fallback sitemap"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push && exit 0
+            echo "push retry $i"; sleep 5
+          done
+          echo "push failed after retries"; exit 1
+
+      - name: Report failure
+        if: failure()
+        run: |
+          echo "### ❌ Build news pages ব্যর্থ" >> "$GITHUB_STEP_SUMMARY"
+          echo "বর্তমান /news/ পেজগুলো অক্ষত আছে (কিছু মোছা বা বদলানো হয়নি)। লগ দেখে আবার চালান (Actions → Run workflow)।" >> "$GITHUB_STEP_SUMMARY"
