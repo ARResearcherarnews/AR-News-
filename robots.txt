@@ -1,6 +1,11 @@
 User-agent: *
-Allow: /feed.html
-Allow: /index.html
+Allow: /
+Disallow: /api/
 Disallow: /admin.html
+Disallow: /login.html
+Disallow: /profile.html
+Disallow: /settings.html
+Disallow: /notifications.html
 
 Sitemap: https://arnews.info/sitemap.xml
+Sitemap: https://arnews.info/news-sitemap.xml

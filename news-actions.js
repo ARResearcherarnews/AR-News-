@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  var V = "20261123";
+  var V = "20261212";
   var tag = document.currentScript;
   var m = location.pathname.match(/\/news\/([\w-]+?)(?:\.html)?\/?$/);
   var id = (tag && tag.getAttribute("data-post-id")) || (m && m[1]);
@@ -51,6 +51,12 @@
     '<button class="login-btn" id="login-btn" type="button" style="display:none" aria-hidden="true" tabindex="-1">' +
       '<span class="login-btn-avatar" id="login-btn-avatar"></span><span class="login-btn-text">Login</span></button>'
   );
+
+  // লেখার কাঠামো (h2/h3/p) বজায় রেখে বসানো: article-core.js লোড না হলে আগের মতো সাধারণ লেখা
+  function setBody(el, text) {
+    if (window.ARArticle && window.ARArticle.renderBody) el.innerHTML = window.ARArticle.renderBody(text);
+    else el.textContent = text;
+  }
 
   // ---------- অনুবাদ (ফিডের একই কোড, হুবহু কপি) ----------
   function detectLang(text) {
@@ -115,7 +121,7 @@
 
       if (isTranslated) {
         titleEl.textContent = originalText.title;
-        textEl.textContent = originalText.body;
+        setBody(textEl, originalText.body);
         isTranslated = false;
         btn.classList.remove("active");
         btn.setAttribute("aria-label", "Translate");
@@ -133,7 +139,7 @@
           translateText(originalText.body, source, target),
         ]);
         titleEl.textContent = tTitle;
-        textEl.textContent = tBody;
+        setBody(textEl, tBody);
         isTranslated = true;
         btn.classList.add("active");
         const label = target === "en" ? "Show Original" : "মূল লেখা দেখুন";
@@ -173,6 +179,7 @@
 
   var FB = "https://www.gstatic.com/firebasejs/10.13.0/";
   var chain = [
+    "/article-core.js?v=" + V,
     FB + "firebase-app-compat.js",
     FB + "firebase-auth-compat.js",
     FB + "firebase-database-compat.js",
@@ -197,7 +204,11 @@
   }
 
   chain
-    .reduce(function (p, src) { return p.then(function () { return load(src); }); }, Promise.resolve())
+    .reduce(function (p, src) {
+      return p.then(function () {
+        return load(src).catch(function (e) { if (src.indexOf("/article-core.js") === 0) return; throw e; });
+      });
+    }, Promise.resolve())
     .then(start)
     .catch(function (e) {
       if (window.console) console.warn("news-actions:", e && e.message);

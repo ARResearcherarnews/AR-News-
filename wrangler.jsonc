@@ -13,11 +13,18 @@
     "binding": "AI"
   },
   "triggers": {
-    "crons": ["0 2-16 * * *"]
+    // প্রতি ১৫ মিনিটে (সারাদিন, UTC)। আগের "0 2-16 * * *" = ঢাকা ০৮:০০–২২:০০ ঘণ্টায় একবার ছিল:
+    // ফলে ডিফল্ট স্লট ০৫:০০–০৭:০০ কখনো চলত না, আর অ্যাডমিনের বদলানো সময়সূচি (১৫-মিনিট/ঘণ্টার-মাঝের শুরু) মানা যেত না।
+    // এখন ক্রন শুধু "জাগায়"; কোন সময়ে কাজ হবে তা Worker নিজে ঢাকা-সময়ে newsroomConfig (startMin/endMin/intervalHours) দেখে ঠিক করে।
+    // স্লটের বাইরে প্রতিটি জাগরণ ২-৩টি ছোট Firebase-পড়ায় শেষ হয়, তাই খরচ নগণ্য।
+    "crons": ["*/15 * * * *"]
   },
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    "run_worker_first": ["/news/*", "/feed.html"]
+    // এগুলো সবসময় আগে Worker-এ যায়: ডাইনামিক নিউজ-পেজ, ফিড (noscript লিংক), এবং লাইভ SEO ফাইল।
+    // sitemap.xml/robots.txt আগে স্ট্যাটিক ফাইল হয়ে Worker-এর সতেজ সংস্করণকে ঢেকে রাখত — এখন Worker-ই মালিক।
+    "run_worker_first": ["/news/*", "/feed.html", "/sitemap.xml", "/news-sitemap.xml", "/rss.xml", "/robots.txt"]
   }
+  // ঐচ্ছিক (পূর্ণ-বিশ্ব রেট-লিমিট): Cloudflare Rate Limiting binding যোগ করে নাম দিন RATE_LIMITER — docs/ENV_AND_SECRETS.md দেখুন।
 }

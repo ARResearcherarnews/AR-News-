@@ -1,28 +1,19 @@
 // AR News — Cloudflare Worker (স্ট্যাটিক অ্যাসেটসহ একই "ar-news" Worker প্রজেক্টে চলে)
 // নীতি: মানুষ ও গুগল-সহ সব বট একই কন্টেন্ট পায় — কোনো ইউজার-এজেন্ট ভিত্তিক আলাদা আচরণ নেই (ক্লোকিং নয়)
-// ১) /news/ID.html — ফাইল থাকলে সেটাই; না থাকলে (নতুন পোস্ট) Firebase থেকে একই টেমপ্লেটে বানিয়ে দেয়
+// ১) /news/ID.html — ফাইল থাকলে সেটাই; না থাকলে (নতুন পোস্ট) Firebase থেকে শেয়ার্ড news-template.mjs দিয়ে বানিয়ে দেয় (স্ট্যাটিক বিল্ডের সাথে একই HTML)
 // ২) পুরোনো /feed.html?post=ID লিংক — স্থায়ী (301) রিডাইরেক্ট /news/ID.html-এ, সবার জন্য
 // ৩) বাকি সবকিছু env.ASSETS (আপনার সাইটের ফাইল) থেকে যায়
+
+import core from "./article-core.js";
+import { pageHTML, relatedHTML } from "./news-template.mjs";
+import { sitemapXml, newsSitemapXml, rssXml, robotsTxt, NEWS_WINDOW_MS } from "./seo-xml.mjs";
 
 const SITE = "https://arnews.info";
 const DB = "https://ar-news-ai-default-rtdb.firebaseio.com";
 
-const esc = (s) =>
-  String(s ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+const esc = core.esc;
 
 const isPublished = (p) => p && (p.status === "published" || p.published === true);
-
-const fmtDate = (ms) =>
-  new Intl.DateTimeFormat("bn-BD", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "Asia/Dhaka",
-  }).format(new Date(Number(ms)));
 
 async function getPost(id) {
   if (!/^[\w-]+$/.test(id)) return null;
@@ -44,103 +35,7 @@ async function getPost(id) {
   throw new Error("firebase unavailable");
 }
 
-function pageHTML(id, p, related = "") {
-  const url = `${SITE}/news/${id}.html`;
-  const title = p.title || "AR News";
-  const body = p.description || p.body || "";
-  const desc = body.replace(/\s+/g, " ").trim().slice(0, 160);
-  const img = p.imageUrl || `${SITE}/logo.png`;
-  const published = p.createdAt ? new Date(Number(p.createdAt)).toISOString() : undefined;
-  const modified = p.updatedAt ? new Date(Number(p.updatedAt)).toISOString() : published;
-  const category = p.category || "সাধারণ";
-  const author = p.authorName || "AR News";
-
-  // তথ্যসূত্র ও যাচাইয়ের লিংক (এআই-সহায়তার খবরে পোস্টের সাথে সংরক্ষিত sources থেকে)
-  const srcList = (Array.isArray(p.sources) ? p.sources : Object.values(p.sources || {}))
-    .filter((x) => x && /^https?:\/\//i.test(String(x.url || "")))
-    .slice(0, 10);
-  const sourcesHtml = srcList.length
-    ? `<section class="src-list" style="margin:20px 0 6px;font-size:14px;line-height:1.8"><h2 style="font-size:15px;margin:0 0 6px">তথ্যসূত্র ও যাচাইয়ের লিংক</h2><ul style="margin:0;padding-left:18px">` +
-      srcList.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="nofollow noopener noreferrer">${esc(x.title || x.url)}</a></li>`).join("") +
-      `</ul></section>`
-    : "";
-
-  const ld = {
-    "@context": "https://schema.org",
-    "@type": "NewsArticle",
-    headline: title.slice(0, 110),
-    description: desc,
-    image: [img],
-    datePublished: published,
-    dateModified: modified,
-    author: { "@type": "Organization", name: author },
-    publisher: {
-      "@type": "Organization",
-      name: "AR News",
-      logo: { "@type": "ImageObject", url: `${SITE}/logo.png` },
-    },
-    mainEntityOfPage: url,
-  };
-
-  return `<!DOCTYPE html>
-<html lang="bn">
-<head>
-<meta charset="UTF-8">
-<script>
-(function(){try{var t=localStorage.getItem("ar-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);var i=parseInt(localStorage.getItem("ar-fontsize-idx"),10),F=[14,15.5,17,18.5,20];if(i>=0&&i<F.length)document.documentElement.style.setProperty("--article-font-size",F[i]+"px");}catch(e){}})();
-</script>
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
-<title>${esc(title)} | AR News</title>
-<meta name="description" content="${esc(desc)}">
-<meta name="robots" content="index, follow, max-image-preview:large">
-<link rel="canonical" href="${esc(url)}">
-<link rel="icon" href="/logo.png">
-<meta property="og:type" content="article">
-<meta property="og:site_name" content="AR News">
-<meta property="og:locale" content="bn_BD">
-<meta property="og:title" content="${esc(title)}">
-<meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${esc(url)}">
-<meta property="og:image" content="${esc(img)}">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="${esc(title)}">
-<meta name="twitter:description" content="${esc(desc)}">
-<meta name="twitter:image" content="${esc(img)}">
-<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/news-actions.css?v=20261025">
-</head>
-<body>
-<div class="detail-top">
-  <a class="detail-back" href="/feed.html" aria-label="ফিরে যান">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-  </a>
-  <span>Full Story</span>
-</div>
-<main class="detail-body">
-  <article>
-    ${p.imageUrl ? `<img class="cover" src="${esc(p.imageUrl)}" alt="${esc(title)}" onerror="this.remove()">` : ""}
-    <div id="post-actions-mount"></div>
-    <div class="post-meta"><span class="dot"></span><span>${esc(category)}</span><span>·</span><span class="date">${p.createdAt ? esc(fmtDate(p.createdAt)) : ""}</span></div>
-    <h1 id="detail-title">${esc(title)}</h1>
-    <p class="body-text" id="detail-text">${esc(body)}</p>
-    ${sourcesHtml}
-    <div class="author">Posted by: <strong>${esc(author)}</strong></div>
-  </article>
-  ${related}
-</main>
-<footer class="site-foot">
-  <a href="/about.html">About Us</a>
-  <a href="/contact.html">Contact Us</a>
-  <a href="/privacy.html">Privacy Policy</a>
-</footer>
-<script src="/news-actions.js?v=20261025" data-post-id="${esc(id)}" defer></script>
-</body>
-</html>
-`;
-}
+// পেজের HTML এখন শেয়ার্ড news-template.mjs থেকে আসে (build-news.mjs-এর সাথে হুবহু এক)।
 
 function htmlResponse(html) {
   return new Response(html, {
@@ -192,22 +87,129 @@ const jsonRes = (obj, status = 200) =>
     headers: { "content-type": "application/json; charset=UTF-8", "cache-control": "no-store" },
   });
 
-// Firebase লগইন টোকেন যাচাই + অ্যাডমিন UID তালিকায় আছে কি না
-async function requireAdmin(request, env) {
+
+// ============================================================
+// সুরক্ষা-সহায়ক: রেট লিমিট, বডি-সীমা, নিরাপদ ত্রুটি-বার্তা, অ্যাডমিন অডিট লগ
+// ============================================================
+const httpError = (status, message) => Object.assign(new Error(message), { status });
+
+// অনুরোধ-সীমা (IP বা UID ধরে)। Cloudflare Rate Limiting binding (env.RATE_LIMITER) থাকলে সেটিও ব্যবহার হয়;
+// না থাকলেও Worker-আইসোলেটের মেমরি-ভিত্তিক সীমা কাজ করে (best-effort: আইসোলেট-প্রতি; পুরো-বিশ্বের সীমার জন্য binding দিন — docs দেখুন)।
+const _rl = new Map();
+const tooMany = (retry) =>
+  new Response(JSON.stringify({ error: "অনেক বেশি অনুরোধ — একটু পরে আবার চেষ্টা করুন" }), {
+    status: 429,
+    headers: { "content-type": "application/json; charset=UTF-8", "cache-control": "no-store", "retry-after": String(Math.max(1, retry | 0)) },
+  });
+async function rateLimit(env, request, bucket, limit, windowSec, who) {
+  const key = `${bucket}:${who || request.headers.get("cf-connecting-ip") || "0"}`;
+  if (env && env.RATE_LIMITER && typeof env.RATE_LIMITER.limit === "function") {
+    try { const r = await env.RATE_LIMITER.limit({ key }); if (r && r.success === false) return tooMany(windowSec); } catch (e) { /* binding ত্রুটি: মেমরি-সীমায় নামি */ }
+  }
+  const now = Date.now();
+  let e = _rl.get(key);
+  if (!e || e.reset <= now) { e = { n: 0, reset: now + windowSec * 1000 }; _rl.set(key, e); }
+  e.n++;
+  if (_rl.size > 5000) for (const [k, v] of _rl) if (v.reset <= now) _rl.delete(k);
+  return e.n > limit ? tooMany((e.reset - now) / 1000) : null;
+}
+
+// ডেটা-সীমা মেনে JSON পড়া (Content-Length না থাকলেও স্ট্রিম গুনে থামে)
+async function readJson(request, max) {
+  const len = Number(request.headers.get("content-length") || 0);
+  if (len > max) throw httpError(413, "অনুরোধ অনেক বড়");
+  if (!request.body) return {};
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > max) { try { await reader.cancel(); } catch (e) {} throw httpError(413, "অনুরোধ অনেক বড়"); }
+    chunks.push(value);
+  }
+  const buf = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) { buf.set(c, off); off += c.length; }
+  const text = new TextDecoder().decode(buf);
+  if (!text.trim()) return {};
+  try {
+    const v = JSON.parse(text);
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch (e) { throw httpError(400, "অনুরোধের JSON ভুল"); }
+}
+
+// ত্রুটি-বার্তা থেকে গোপন কী/টোকেন মুছে ক্লায়েন্টকে দেওয়া
+const safeMsg = (e) =>
+  String((e && e.message) || e || "ত্রুটি")
+    .replace(/([?&](?:key|access_token|token)=)[^&\s"']+/gi, "$1***")
+    .replace(/Bearer\s+[\w.-]+/gi, "Bearer ***")
+    .slice(0, 300);
+
+// অ্যাডমিন অডিট লগ: adminAudit/{pushId} — শুধু সার্ভিস-অ্যাকাউন্ট লেখে, শুধু অ্যাডমিন পড়ে (Rules দেখুন)। IP সরাসরি নয়, হ্যাশ।
+async function auditLog(env, admin, request, path, input, status) {
+  if (!env.FIREBASE_SA) return;
+  try {
+    const ip = request.headers.get("cf-connecting-ip") || "";
+    const detail = {};
+    if (path.endsWith("/report")) detail.topic = String(input.title || input.topic || "").slice(0, 80);
+    else if (path.endsWith("/newsroom")) { detail.action = String(input.action || "get").slice(0, 20); if (input.topic) detail.topic = String(input.topic).slice(0, 80); }
+    else if (path.endsWith("/draft")) detail.hasUrl = !!input.url;
+    else if (path.endsWith("/upload")) detail.bytes = String(input.image || "").length;
+    else if (path.endsWith("/image")) detail.prompt = String(input.prompt || "").slice(0, 60);
+    await fb(env, "POST", "adminAudit", {
+      at: Date.now(),
+      uid: admin.localId,
+      email: admin.email || "",
+      path,
+      status,
+      ip: ip ? await sha1("ip:" + ip) : "",
+      ...detail,
+    });
+  } catch (e) { console.error("audit failed", safeMsg(e)); }
+}
+// ৯০ দিনের পুরোনো অডিট এন্ট্রি মোছা (প্রতিদিন একবার, cron থেকে)
+async function pruneAudit(env) {
+  const cutoff = Date.now() - 90 * 86400000;
+  const old = await fb(env, "GET", "adminAudit", undefined, `orderBy=${encodeURIComponent('"at"')}&endAt=${cutoff}&limitToFirst=200&`);
+  const upd = {};
+  for (const k of Object.keys(old || {})) upd[`adminAudit/${k}`] = null;
+  if (Object.keys(upd).length) await fb(env, "PATCH", "", upd);
+  return Object.keys(upd).length;
+}
+
+// Firebase লগইন টোকেন যাচাই (ক্যাশসহ; নিষ্ক্রিয় অ্যাকাউন্ট বাতিল) → ব্যবহারকারী বা null
+const _tokCache = new Map(); // টোকেন-হ্যাশ → { u, exp } (৩০ সেকেন্ড; অযথা Google lookup এড়াতে)
+async function lookupUser(request, env) {
   const auth = request.headers.get("authorization") || "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  if (!token || !env.FIREBASE_API_KEY) return null;
-  const res = await fetch(
-    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${env.FIREBASE_API_KEY}`,
-    {
+  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (!token || token.length > 4096 || !env.FIREBASE_API_KEY) return null;
+  const h = await sha1(token);
+  const now = Date.now();
+  const hit = _tokCache.get(h);
+  if (hit && hit.exp > now) return hit.u;
+  let res;
+  try {
+    res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${env.FIREBASE_API_KEY}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ idToken: token }),
-    }
-  );
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch (e) { return null; }
   if (!res.ok) return null;
-  const data = await res.json();
-  const u = data.users && data.users[0];
+  const data = await res.json().catch(() => null);
+  const u = data && data.users && data.users[0];
+  if (!u || u.disabled) return null;
+  if (_tokCache.size > 500) for (const [k, v] of _tokCache) if (v.exp <= now) _tokCache.delete(k);
+  _tokCache.set(h, { u, exp: now + 30000 });
+  return u;
+}
+
+// অ্যাডমিন = বৈধ লগইন-টোকেন + (ADMIN_UIDS-এ UID, অথবা ডাটাবেসে users/UID/role === "admin")
+async function requireAdmin(request, env) {
+  const u = await lookupUser(request, env);
   if (!u) return null;
   const allowed = String(env.ADMIN_UIDS || "")
     .split(",")
@@ -1085,6 +1087,7 @@ async function researchReport(env, topic, categories, preferred, signal, evd, ex
     `- titleOptions: ৩-৫টি পেশাদার শিরোনাম (প্রতিটি ১২০ অক্ষরের মধ্যে, তথ্যভিত্তিক, ক্লিকবেইট নয়); why-তে এক বাক্যে কেন ভালো। title হবে এদের মধ্যে সেরাটি।\n\n` +
     `সংবাদ লেখার নিয়ম (content — enough সত্য হলে; মিথ্যা হলে content "" রাখো):\n` +
     `- সাধারণ বাংলা অনুচ্ছেদ; মার্কডাউন, তারকাচিহ্ন বা বুলেট নয়; অনুচ্ছেদের মাঝে একটি ফাঁকা লাইন।\n` +
+    `- লেখা চারটির বেশি অনুচ্ছেদের হলে ২-৩টি ছোট উপশিরোনাম দাও: প্রতিটি আলাদা লাইনে, ১০ শব্দের মধ্যে, শেষে দাঁড়ি (।) ছাড়া; শুধু বিষয় বোঝাবে — কোনো নতুন সংখ্যা, নাম বা দাবি নয়।\n` +
     `- কাঠামো: (১) ভূমিকা, ৩-৪ বাক্য — বড় প্রেক্ষাপট বা পাঠকের চেনা দৃশ্য দিয়ে শুরু করে শেষ বাক্যে মূল খবরে আসো। এই ভূমিকায় শুধু সর্বজনবিদিত সাধারণ প্রেক্ষাপট-বাক্য চলবে; সূত্রে নেই এমন কোনো নির্দিষ্ট সংখ্যা, তারিখ, নাম বা উদ্ধৃতি নয়। (২) তারপর একটি আলাদা লাইনে শুধু: বিস্তারিত (৩) এরপর ৩-৫ অনুচ্ছেদ: ঘটনার বিবরণ, যাচাই-করা গুরুত্বপূর্ণ তথ্য, প্রয়োজনীয় প্রেক্ষাপট ও বিশ্লেষণ — সবই সূত্র-তথ্য থেকে। (৪) শেষ অনুচ্ছেদ \"তথ্যের সীমাবদ্ধতা:\" দিয়ে শুরু — যা এখনো নিশ্চিত নয়।\n` +
     `- ভাষা: প্রমিত, সংযত, পেশাদার; নিরপেক্ষ; ক্লিকবেইট বা আবেগী অতিরঞ্জন নয়। partially_verified তথ্য \"এখনো পুরোপুরি নিশ্চিত নয়\" বলে স্পষ্ট করো।\n` +
     `- কোনো সংবাদমাধ্যমের শিরোনাম, বাক্য বা কাঠামো নকল করবে না; শুধু শব্দ বদলানোও চলবে না। সম্পূর্ণ নিজস্ব ভাষায় লেখো।\n` +
@@ -1371,6 +1374,76 @@ async function createReportCore(env, topic, input) {
 }
 
 // ---------- CORS: অ্যাডমিন প্যানেল আলাদা ঠিকানায় (GitHub Pages) থাকলে সেখান থেকে API ডাকার অনুমতি ----------
+// base64 ছবির প্রথম বাইট দেখে আসল ছবি কি না যাচাই (JPEG/PNG/GIF/WebP)
+const isImageB64 = (b64) => /^(\/9j\/|iVBORw0KGgo|R0lGOD|UklGR)/.test(String(b64).slice(0, 16));
+
+// ============================================================
+// বিজ্ঞাপনদাতাদের জন্য (লগইন লাগে না) — কী/ব্যক্তিগত তথ্য ব্রাউজারে নয়, শুধু এখানে
+//   POST /api/ad/upload  { image: base64|dataURL }  → { url }       (ImgBB কী এখন Worker-এর secret; ব্রাউজারে নেই)
+//   POST /api/ad/track   { q: ইমেইল বা ফোন }        → { ads:[...] }  (শুধু নিরাপদ ক্ষেত্র; TrxID মাস্ক করা)
+// দুটোই কঠোর রেট-লিমিটেড। advertisements নোড এখন শুধু অ্যাডমিন পড়তে পারে (Rules) — তাই ট্র্যাকিং এখান দিয়ে।
+// ============================================================
+async function handleAd(request, env, url) {
+  if (request.method !== "POST") return jsonRes({ error: "POST ব্যবহার করুন" }, 405);
+  const isUpload = url.pathname === "/api/ad/upload";
+  const isTrack = url.pathname === "/api/ad/track";
+  if (!isUpload && !isTrack) return jsonRes({ error: "পাওয়া যায়নি" }, 404);
+  const rl = isUpload ? await rateLimit(env, request, "ad-up", 6, 600) : await rateLimit(env, request, "ad-track", 20, 600);
+  if (rl) return rl;
+  let input;
+  try { input = await readJson(request, isUpload ? 9000000 : 2048); }
+  catch (e) { return jsonRes({ error: safeMsg(e) }, e.status || 400); }
+
+  try {
+    if (isUpload) {
+      if (!env.IMGBB_API_KEY) return jsonRes({ error: "ছবি আপলোড সাময়িকভাবে বন্ধ" }, 503);
+      const img = String(input.image || "").replace(/^data:[^,]+,/, "").replace(/\s+/g, "");
+      if (img.length < 100) return jsonRes({ error: "ছবি পাওয়া যায়নি" }, 400);
+      if (img.length > 8000000) return jsonRes({ error: "ছবি খুব বড় (সর্বোচ্চ ৫ MB)" }, 413);
+      if (!isImageB64(img)) return jsonRes({ error: "শুধু JPG/PNG/WebP/GIF ছবি চলবে" }, 400);
+      const fd = new FormData();
+      fd.append("image", img);
+      const up = await fetch("https://api.imgbb.com/1/upload?key=" + env.IMGBB_API_KEY, { method: "POST", body: fd, signal: AbortSignal.timeout(25000) });
+      const uj = await up.json().catch(() => null);
+      if (!uj || !uj.success || !uj.data || !/^https:\/\//.test(String(uj.data.url || ""))) return jsonRes({ error: "ছবি আপলোড করা যায়নি" }, 502);
+      return jsonRes({ url: String(uj.data.url) });
+    }
+    // track
+    const q = String(input.q || "").trim().slice(0, 120);
+    const isEmail = /^[^\s@]{1,64}@[^\s@]{1,255}$/.test(q);
+    const isPhone = /^\+?[0-9][0-9\s-]{5,18}$/.test(q);
+    if (!isEmail && !isPhone) return jsonRes({ error: "সঠিক ইমেইল বা ফোন নম্বর দিন" }, 400);
+    if (!env.FIREBASE_SA) return jsonRes({ error: "সাময়িক সমস্যা" }, 503);
+    const field = isEmail ? "email" : "phone";
+    const variants = isEmail ? [...new Set([q, q.toLowerCase()])] : [q];
+    const found = {};
+    for (const v of variants) {
+      const r = await fb(env, "GET", "advertisements", undefined, `orderBy=${encodeURIComponent('"' + field + '"')}&equalTo=${encodeURIComponent(JSON.stringify(v))}&limitToLast=50&`);
+      Object.assign(found, r || {});
+    }
+    const now = Date.now();
+    const ads = Object.values(found)
+      .filter((a) => a && (field === "email" ? String(a.email || "").toLowerCase() === q.toLowerCase() : a.phone === q))
+      .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+      .map((a) => {
+        let status = a.status || "pending";
+        if (status === "running" && a.endDate && now > a.endDate) status = "ended";
+        const trx = String(a.transactionId || "");
+        return {
+          title: String(a.title || "").slice(0, 200), status,
+          packageName: String(a.packageName || "").slice(0, 80), packagePrice: Number(a.packagePrice) || 0,
+          paymentMethod: String(a.paymentMethod || "").slice(0, 40),
+          trxMasked: trx ? "••••" + trx.slice(-4) : "",
+          createdAt: Number(a.createdAt) || 0, startDate: Number(a.startDate) || 0, endDate: Number(a.endDate) || 0,
+        };
+      });
+    return jsonRes({ ads });
+  } catch (e) {
+    console.error("ad api error", safeMsg(e));
+    return jsonRes({ error: "সাময়িক সমস্যা, কিছুক্ষণ পর আবার চেষ্টা করুন" }, 502);
+  }
+}
+
 const ALLOWED_ORIGINS = [
   "https://arresearcherarnews.github.io", // অ্যাডমিন প্যানেল
   "https://arnews.info",
@@ -1394,13 +1467,41 @@ function withCors(request, res) {
   return new Response(res.body, { status: res.status, headers: h });
 }
 
-async function handleAI(request, env, url) {
+// প্রতিটি পথের সীমা: [অনুরোধ-সংখ্যা, সেকেন্ড] (অ্যাডমিন-UID প্রতি) ও সর্বোচ্চ বডি-বাইট
+const AI_ROUTES = {
+  "/api/ai/status": { limit: [120, 60], body: 4096 },
+  "/api/ai/report": { limit: [10, 60], body: 32768 },
+  "/api/ai/draft": { limit: [10, 60], body: 65536 },
+  "/api/ai/newsroom": { limit: [30, 60], body: 16384 },
+  "/api/ai/xpost": { limit: [20, 60], body: 32768 },
+  "/api/ai/upload": { limit: [20, 60], body: 15000000 },
+  "/api/ai/image": { limit: [10, 60], body: 8192 },
+};
+
+async function handleAI(request, env, url, ctx) {
   if (request.method !== "POST") return jsonRes({ error: "POST ব্যবহার করুন" }, 405);
+  const route = AI_ROUTES[url.pathname];
+  if (!route) return jsonRes({ error: "পাওয়া যায়নি" }, 404);
+  // টোকেন-যাচাইয়ের আগেই IP-ভিত্তিক সীমা (ব্রুট-ফোর্স/ফ্লাড ঠেকাতে)
+  const pre = await rateLimit(env, request, "ai-ip", 120, 60);
+  if (pre) return pre;
   const admin = await requireAdmin(request, env);
   if (!admin) return jsonRes({ error: "অনুমতি নেই" }, 401);
+  const rl = await rateLimit(env, request, "ai:" + url.pathname, route.limit[0], route.limit[1], admin.localId);
+  if (rl) return rl;
+  let input;
+  try { input = await readJson(request, route.body); }
+  catch (e) { return jsonRes({ error: safeMsg(e) }, e.status || 400); }
 
-  const input = await request.json().catch(() => ({}));
+  const res = await handleAICore(env, url, input);
+  if (!url.pathname.endsWith("/status")) {
+    const log = auditLog(env, admin, request, url.pathname, input, res.status);
+    if (ctx && ctx.waitUntil) ctx.waitUntil(log); else await log;
+  }
+  return res;
+}
 
+async function handleAICore(env, url, input) {
   try {
     // ব্যবহার ও কার্যকলাপ (অ্যাডমিন প্যানেলের "AI অবস্থা" অংশের জন্য)
     if (url.pathname === "/api/ai/status") {
@@ -1443,13 +1544,13 @@ async function handleAI(request, env, url) {
 
     if (url.pathname === "/api/ai/draft") {
       let source = String(input.text || "").trim();
-      if (input.url) source += "\n" + (await textFromUrl(String(input.url).trim()));
+      if (input.url) source += "\n" + (await textFromUrl(String(input.url).trim().slice(0, 2000)));
       source = source.trim().slice(0, 14000);
       if (source.length < 30) return jsonRes({ error: "তথ্য বা লিংক দিন (অন্তত কয়েক বাক্য)" }, 400);
 
       const categories =
         Array.isArray(input.categories) && input.categories.length
-          ? input.categories.map(String).slice(0, 30)
+          ? input.categories.map((c) => String(c).slice(0, 40)).slice(0, 30)
           : DEFAULT_CATEGORIES;
 
       const draft = await writeDraft(env, source, categories);
@@ -1493,6 +1594,7 @@ async function handleAI(request, env, url) {
       const img = String(input.image || "").replace(/^data:[^,]+,/, "").trim();
       if (img.length < 100) return jsonRes({ error: "ছবি পাওয়া যায়নি" }, 400);
       if (img.length > 14000000) return jsonRes({ error: "ছবি খুব বড় (সর্বোচ্চ প্রায় ১০ MB)" }, 413);
+      if (!isImageB64(img)) return jsonRes({ error: "শুধু JPG/PNG/WebP/GIF ছবি চলবে" }, 400);
       const fd = new FormData();
       fd.append("image", img);
       const up = await fetch("https://api.imgbb.com/1/upload?key=" + env.IMGBB_API_KEY, { method: "POST", body: fd, signal: AbortSignal.timeout(25000) });
@@ -1513,11 +1615,13 @@ async function handleAI(request, env, url) {
       return jsonRes({ image: "data:image/jpeg;base64," + r.image });
     }
   } catch (e) {
-    const em = String((e && e.message) || e);
+    const em = safeMsg(e);
+    console.error("AI API error", url.pathname, em);
     if (!url.pathname.endsWith("/status")) {
-      await flushStatus(env, { kind: url.pathname.split("/").pop(), ok: false, msg: "ব্যর্থ", error: em.slice(0, 300) });
+      await flushStatus(env, { kind: url.pathname.split("/").pop(), ok: false, msg: "ব্যর্থ", error: em }).catch(() => {});
     }
-    return jsonRes({ error: em }, 500);
+    // Firebase / AI সেবা সাময়িক ব্যর্থ হলে ৫০২ (অ্যাডমিন প্যানেল নিজে আবার চেষ্টা করতে পারে); বাকিটা ৫০০
+    return jsonRes({ error: em }, /^Firebase|fetch failed|timed? ?out|aborted|Gemini|Workers AI|AI /i.test(em) ? 502 : 500);
   }
   return jsonRes({ error: "পাওয়া যায়নি" }, 404);
 }
@@ -1860,7 +1964,7 @@ async function nrRunOne(env, cfg, kind, topic, runId, categories, meta = {}) {
       "\n\n(এই সংবাদ AI সহায়তায় তৈরি এবং " + (multi ? "একাধিক সূত্রের" : "উল্লিখিত সূত্রের") + " সাথে স্বয়ংক্রিয়ভাবে মিলিয়ে দেখা হয়েছে; এটি স্বয়ংক্রিয় যাচাই, চূড়ান্ত নিশ্চয়তা নয়।" + (imageUrl ? " ছবিটি AI-নির্মিত প্রতীকী চিত্র, ঘটনাস্থলের আসল ছবি নয়।" : "") + ")";
     const created = await fb(env, "POST", "posts", {
       title: draft.title, category: draft.category, description: body, imageUrl, status: "published",
-      authorId: "ai-newsroom", authorName: "AR News ডেস্ক", createdAt: now, updatedAt: now,
+      authorId: "ai-newsroom", authorName: "AR News ডেস্ক", createdAt: now, publishedAt: now, updatedAt: now,
       summary: draft.summary, seoTitle: draft.seoTitle, metaDescription: draft.metaDescription,
       keywords: draft.keywords, slug: draft.slug, aiGenerated: true, autoNews: true, eventDate: draft.eventDate || "", verificationStatus: v.verdict, // প্রকৃত (কোডে-যাচাই করা) অবস্থা; হার্ডকোড নয়
       sources: v.sources.filter((s) => /^https?:\/\//i.test(s.url)).slice(0, 10).map((s) => ({ title: s.title || "", url: s.url })),
@@ -2209,30 +2313,22 @@ async function runPush(env) {
 }
 
 // লগইন করা যেকোনো ইউজারের টোকেন যাচাই (অ্যাডমিন হওয়া জরুরি নয়)
-async function verifyUser(request, env) {
-  const auth = request.headers.get("authorization") || "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  if (!token || !env.FIREBASE_API_KEY) return null;
-  const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${env.FIREBASE_API_KEY}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ idToken: token }),
-  });
-  if (!res.ok) return null;
-  const data = await res.json();
-  return (data.users && data.users[0]) || null;
-}
+const verifyUser = (request, env) => lookupUser(request, env);
 
 // POST /api/push/reply  { toUid, notifId }  — রিপ্লাইয়ের নোটিফিকেশন লেখার পর ক্লায়েন্ট ডাকে
 async function handlePush(request, env, url) {
   if (request.method !== "POST") return jsonRes({ error: "POST ব্যবহার করুন" }, 405);
   if (!env.FIREBASE_SA) return jsonRes({ error: "FIREBASE_SA সেট করা নেই" }, 500);
+  if (url.pathname !== "/api/push/reply") return jsonRes({ error: "অজানা পথ" }, 404);
+  const pre = await rateLimit(env, request, "push-ip", 60, 60);
+  if (pre) return pre;
   const me = await verifyUser(request, env);
   if (!me) return jsonRes({ error: "লগইন দরকার" }, 401);
-  if (url.pathname !== "/api/push/reply") return jsonRes({ error: "অজানা পথ" }, 404);
+  const rl = await rateLimit(env, request, "push-uid", 20, 60, me.localId);
+  if (rl) return rl;
 
   let body = {};
-  try { body = await request.json(); } catch (e) {}
+  try { body = await readJson(request, 2048); } catch (e) { return jsonRes({ error: safeMsg(e) }, e.status || 400); }
   const toUid = String(body.toUid || "");
   const notifId = String(body.notifId || "");
   if (!/^[\w-]+$/.test(toUid) || !/^[\w-]+$/.test(notifId)) return jsonRes({ error: "ভুল তথ্য" }, 400);
@@ -2259,73 +2355,105 @@ async function handlePush(request, env, url) {
 // ============================================================
 // SEO: robots.txt, sitemap.xml, news-sitemap.xml, rss.xml + সিকিউরিটি হেডার + ক্যানোনিকাল রিডাইরেক্ট
 // ============================================================
-const xmlEsc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+const XML_TYPE = "application/xml; charset=UTF-8";
 
-async function recentPosts(limit) {
-  const q = `orderBy=${encodeURIComponent('"createdAt"')}&limitToLast=${limit}`;
-  const res = await fetch(`${DB}/posts.json?${q}`, { cf: { cacheTtl: 0 } });
+async function fbPublic(query) {
+  const res = await fetch(`${DB}/posts.json?${query}`, { cf: { cacheTtl: 0 } });
   if (!res.ok) throw new Error("db " + res.status);
-  const o = (await res.json()) || {};
-  return Object.entries(o)
-    .filter(([id, p]) => /^[\w-]+$/.test(id) && isPublished(p))
-    .map(([id, p]) => ({ id, p, t: Number(p.updatedAt || p.createdAt) || 0, c: Number(p.createdAt) || 0 }))
+  return (await res.json()) || {};
+}
+const byCreated = (extra) => `orderBy=${encodeURIComponent('"createdAt"')}${extra}`;
+const pubItems = (o) => Object.entries(o).filter(([id, p]) => /^[\w-]+$/.test(id) && isPublished(p)).map(([id, p]) => ({ id, p }));
+
+// সর্বশেষ কয়েকটি প্রকাশিত পোস্ট (Related ও ফিডের noscript লিংকের জন্য)
+async function recentPosts(limit) {
+  const o = await fbPublic(byCreated(`&limitToLast=${limit}`));
+  return pubItems(o)
+    .map((r) => ({ ...r, c: core.publishedMs(r.p), t: core.modifiedMs(r.p) }))
     .sort((a, b) => b.c - a.c);
 }
 
-const XML_HEAD = '<?xml version="1.0" encoding="UTF-8"?>\n';
-
-async function buildSeoFile(kind) {
-  const list = await recentPosts(kind === "sitemap" ? 1000 : kind === "news" ? 200 : 40);
-  if (kind === "sitemap") {
-    const statics = ["", "feed.html", "about.html", "contact.html", "advertise.html", "privacy.html"];
-    let x = XML_HEAD + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
-    statics.forEach((u, i) => (x += `<url><loc>${SITE}/${u}</loc><changefreq>${i < 2 ? "hourly" : "monthly"}</changefreq><priority>${i === 0 ? "1.0" : i === 1 ? "0.9" : "0.4"}</priority></url>\n`));
-    list.forEach((r) => (x += `<url><loc>${SITE}/news/${r.id}.html</loc>${r.t ? `<lastmod>${new Date(r.t).toISOString()}</lastmod>` : ""}<changefreq>weekly</changefreq><priority>0.7</priority></url>\n`));
-    return { type: "application/xml; charset=UTF-8", body: x + "</urlset>\n" };
+// সব প্রকাশিত পোস্ট — ১০০০টির পাতায় পাতায় (আগের ১০০০-সীমা নেই)। সর্বোচ্চ ৬০ পাতা = ৬০,০০০ (সাইটম্যাপের ৫০,০০০ সীমা seo-xml.mjs-এ কাটা হয়)।
+async function allPublished() {
+  const PAGE = 1000;
+  const seen = new Map();
+  let endAt = null;
+  for (let i = 0; i < 60; i++) {
+    const o = await fbPublic(byCreated(`&limitToLast=${PAGE}` + (endAt !== null ? `&endAt=${endAt}` : "")));
+    const entries = Object.entries(o);
+    let added = 0, minC = Infinity, missing = false;
+    for (const [id, p] of entries) {
+      if (!seen.has(id)) { seen.set(id, p); added++; }
+      const c = Number(p && p.createdAt);
+      if (c > 0) minC = Math.min(minC, c); else missing = true;
+    }
+    if (entries.length < PAGE || !added || missing || !isFinite(minC)) break;
+    endAt = minC;
   }
-  if (kind === "news") {
-    const cutoff = Date.now() - 48 * 3600 * 1000; // গুগল নিউজ সাইটম্যাপ: শুধু শেষ ৪৮ ঘণ্টা
-    let x = XML_HEAD + '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">\n';
-    list.filter((r) => r.c >= cutoff).slice(0, 1000).forEach((r) => {
-      x += `<url><loc>${SITE}/news/${r.id}.html</loc><news:news><news:publication><news:name>AR News</news:name><news:language>bn</news:language></news:publication><news:publication_date>${new Date(r.c).toISOString()}</news:publication_date><news:title>${xmlEsc(r.p.title)}</news:title></news:news></url>\n`;
-    });
-    return { type: "application/xml; charset=UTF-8", body: x + "</urlset>\n" };
-  }
-  let x = XML_HEAD + `<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>AR News</title><link>${SITE}/</link><description>AR News — রিসার্চ-ভিত্তিক বাংলা সংবাদ</description><language>bn</language><atom:link href="${SITE}/rss.xml" rel="self" type="application/rss+xml"/>\n`;
-  list.forEach((r) => {
-    const d = String(r.p.description || r.p.body || "").replace(/\s+/g, " ").trim().slice(0, 300);
-    x += `<item><title>${xmlEsc(r.p.title)}</title><link>${SITE}/news/${r.id}.html</link><guid isPermaLink="true">${SITE}/news/${r.id}.html</guid><pubDate>${new Date(r.c).toUTCString()}</pubDate><description>${xmlEsc(d)}</description></item>\n`;
-  });
-  return { type: "application/rss+xml; charset=UTF-8", body: x + "</channel></rss>\n" };
+  return pubItems(Object.fromEntries(seen));
 }
 
-async function seoFileResponse(kind, ctx) {
+// শেষ ৪৮ ঘণ্টার (নিরাপদ মার্জিনসহ ৭ দিনের createdAt-জানালা থেকে বেছে) প্রকাশিত পোস্ট — ২০০-সীমা নেই; সর্বোচ্চ ১০০০ (Google News-এর সীমা)
+async function newsWindowPosts() {
+  const since = Date.now() - NEWS_WINDOW_MS - 7 * 86400000;
+  return pubItems(await fbPublic(byCreated(`&startAt=${since}&limitToLast=1000`)));
+}
+
+async function buildSeoFile(kind) {
+  if (kind === "sitemap") return { type: XML_TYPE, body: sitemapXml(await allPublished()) };
+  if (kind === "news") return { type: XML_TYPE, body: newsSitemapXml(await newsWindowPosts()) };
+  return { type: "application/rss+xml; charset=UTF-8", body: rssXml(pubItems(await fbPublic(byCreated("&limitToLast=60")))) };
+}
+
+const SEO_TTL = { sitemap: 600, news: 300, rss: 600 };
+async function seoFileResponse(kind, ctx, env) {
   const cache = caches.default;
   const key = new Request(`${SITE}/__seo/${kind}`);
   const hit = await cache.match(key);
   if (hit) return hit;
   try {
     const f = await buildSeoFile(kind);
-    const res = new Response(f.body, { headers: { "content-type": f.type, "cache-control": "public, max-age=600, s-maxage=600" } });
+    const res = new Response(f.body, { headers: { "content-type": f.type, "cache-control": `public, max-age=${SEO_TTL[kind]}, s-maxage=${SEO_TTL[kind]}` } });
     ctx.waitUntil(cache.put(key, res.clone()));
     return res;
   } catch (e) {
+    console.error("seo build failed", kind, safeMsg(e));
+    // সাইটম্যাপের জন্য সর্বশেষ স্ট্যাটিক-বিল্ডের ফলব্যাক কপি (GitHub Actions বানায়); নইলে ক্যাশহীন ৫০৩ — বট পরে আবার চেষ্টা করবে
+    if (kind === "sitemap" && env && env.ASSETS) {
+      try {
+        const fb2 = await env.ASSETS.fetch(new Request(`${SITE}/sitemap.fallback.xml`));
+        if (fb2.ok) return new Response(fb2.body, { headers: { "content-type": XML_TYPE, "cache-control": "public, max-age=300" } });
+      } catch (e2) { /* ৫০৩ */ }
+    }
     return noCache(new Response("temporarily unavailable", { headers: { "content-type": "text/plain; charset=UTF-8" } }), 503);
   }
 }
 
-function robotsTxt() {
-  return `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /login.html\nDisallow: /profile.html\nDisallow: /settings.html\nDisallow: /notifications.html\n\nSitemap: ${SITE}/sitemap.xml\nSitemap: ${SITE}/news-sitemap.xml\n`;
-}
+// CSP: নিচের "enforced" অংশ নিরাপদ ও সাইট না ভেঙে চালু; পূর্ণ allow-list আগে Report-Only-তে (ব্রাউজার-কনসোলে দেখে, ভাঙা কিছু না পেলে enforce করুন — docs/SECURITY.md)
+const CSP_ENFORCED = "object-src 'none'; base-uri 'self'; frame-ancestors 'self'";
+const CSP_REPORT_ONLY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://www.gstatic.com https://www.googletagmanager.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.google.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google https://apis.google.com",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https:",
+  "connect-src 'self' https://*.firebaseio.com wss://*.firebaseio.com https://*.googleapis.com https://*.google-analytics.com https://*.analytics.google.com https://*.googlesyndication.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google https://api.mymemory.translated.net https://api.github.com",
+  "frame-src 'self' https://ar-news-ai.firebaseapp.com https://accounts.google.com https://*.googlesyndication.com https://googleads.g.doubleclick.net https://*.google.com",
+  "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'self'",
+].join("; ");
 
 function withSecurityHeaders(res) {
   const h = new Headers(res.headers);
   if (!h.has("strict-transport-security")) h.set("strict-transport-security", "max-age=31536000; includeSubDomains");
   h.set("x-content-type-options", "nosniff");
   h.set("referrer-policy", "strict-origin-when-cross-origin");
-  h.set("permissions-policy", "camera=(), microphone=(), geolocation=(), payment=()");
+  h.set("permissions-policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()");
   h.set("x-frame-options", "SAMEORIGIN");
   h.set("cross-origin-opener-policy", "same-origin-allow-popups"); // Google লগইন পপআপের জন্য
+  if (/text\/html/i.test(h.get("content-type") || "")) {
+    h.set("content-security-policy", CSP_ENFORCED);
+    h.set("content-security-policy-report-only", CSP_REPORT_ONLY);
+  }
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers: h });
 }
 
@@ -2342,14 +2470,29 @@ async function injectLatest(res) {
 }
 
 const worker = {
-  // cron: নিউজরুম (wrangler-এ triggers.crons যোগ করতে হবে)
+  // cron প্রতি ১৫ মিনিটে জাগে (wrangler.jsonc); নিউজরুম নিজে অ্যাডমিন-নির্ধারিত ঢাকা-সময়ের স্লট মিলিয়ে কাজ করে।
+  // ব্যর্থতা এখন নিঃশব্দে গিলে ফেলা হয় না: aiStatus/log (অ্যাডমিন প্যানেলে দেখা যায়) ও Cloudflare লগে লেখা হয়।
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(runPush(env).catch(() => {})); // পুশ নোটিফিকেশন (নতুন খবর + সাপোর্ট রিপ্লাই)
-    ctx.waitUntil(runNewsroom(env).catch((e) => flushStatus(env, { kind: "newsroom", ok: false, msg: "ব্যর্থ", error: String((e && e.message) || e).slice(0, 300) })));
+    const fail = (kind) => (e) => {
+      const msg = safeMsg(e);
+      console.error(`cron ${kind} failed:`, msg);
+      return flushStatus(env, { kind, ok: false, msg: "ক্রন ব্যর্থ", error: msg }).catch(() => {});
+    };
+    ctx.waitUntil(runPush(env).catch(fail("push"))); // পুশ নোটিফিকেশন (নতুন খবর + সাপোর্ট রিপ্লাই)
+    ctx.waitUntil(runNewsroom(env).catch(fail("newsroom")));
+    // দিনে একবার (ঢাকা ০৩:০০–০৩:১৪) পুরোনো অডিট-এন্ট্রি ছাঁটাই
+    const m = nrDhakaMin(Date.now());
+    if (env.FIREBASE_SA && m >= 180 && m < 195) ctx.waitUntil(pruneAudit(env).catch(fail("audit-prune")));
   },
 
   async fetch(request, env, ctx) {
-    const res = await worker.route(request, env, ctx);
+    let res;
+    try {
+      res = await worker.route(request, env, ctx);
+    } catch (e) {
+      console.error("unhandled", safeMsg(e));
+      res = noCache(new Response("সাময়িক সমস্যা, কিছুক্ষণ পর আবার চেষ্টা করুন।", { headers: { "content-type": "text/plain; charset=UTF-8" } }), 500);
+    }
     return withSecurityHeaders(res);
   },
 
@@ -2365,12 +2508,12 @@ const worker = {
     const nm = url.pathname.match(/^\/news\/([\w-]+)\/?$/);
     if (nm) return Response.redirect(`${SITE}/news/${nm[1]}.html`, 301);
 
-    // SEO ফাইল
+    // SEO ফাইল — লাইভ (Worker-ই একমাত্র মালিক; wrangler run_worker_first-এ আছে)
     if (request.method === "GET" || request.method === "HEAD") {
       if (url.pathname === "/robots.txt") return new Response(robotsTxt(), { headers: { "content-type": "text/plain; charset=UTF-8", "cache-control": "public, max-age=3600" } });
-      if (url.pathname === "/sitemap.xml") return seoFileResponse("sitemap", ctx);
-      if (url.pathname === "/news-sitemap.xml") return seoFileResponse("news", ctx);
-      if (url.pathname === "/rss.xml") return seoFileResponse("rss", ctx);
+      if (url.pathname === "/sitemap.xml") return seoFileResponse("sitemap", ctx, env);
+      if (url.pathname === "/news-sitemap.xml") return seoFileResponse("news", ctx, env);
+      if (url.pathname === "/rss.xml") return seoFileResponse("rss", ctx, env);
     }
 
     // পুশ নোটিফিকেশন API (লগইন করা ইউজার)
@@ -2379,11 +2522,18 @@ const worker = {
       return withCors(request, await handlePush(request, env, url));
     }
 
+    // বিজ্ঞাপনদাতার আপলোড/ট্র্যাকিং (লগইন লাগে না; রেট-লিমিটেড)
+    if (url.pathname.startsWith("/api/ad/")) {
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request) });
+      return withCors(request, await handleAd(request, env, url));
+    }
+
     // AI অ্যাডমিন API (লগইন করা অ্যাডমিন ছাড়া কাজ করে না)
     if (url.pathname.startsWith("/api/ai/")) {
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request) });
-      return withCors(request, await handleAI(request, env, url));
+      return withCors(request, await handleAI(request, env, url, ctx));
     }
+    if (url.pathname.startsWith("/api/")) return jsonRes({ error: "পাওয়া যায়নি" }, 404);
 
     // পুরোনো শেয়ার লিংক: /feed.html?post=ID → আসল নিউজ পেজে (301)
     const postId = url.pathname === "/feed.html" ? url.searchParams.get("post") : null;
@@ -2398,10 +2548,14 @@ const worker = {
     if (m) {
       const res = await env.ASSETS.fetch(request);
       if (res.status !== 404) return res;
-      // স্ট্যাটিক ফাইল নেই (নতুন পোস্ট) → Firebase থেকে সাথে সাথে পেজ বানাই
+      // স্ট্যাটিক ফাইল নেই (নতুন পোস্ট) → Firebase থেকে সাথে সাথে পেজ বানাই (একই শেয়ার্ড টেমপ্লেট)
       try {
         const post = await getPost(m[1]);
-        if (post) return htmlResponse(pageHTML(m[1], post));
+        if (post) {
+          let related = "";
+          try { related = relatedHTML(m[1], post, (await recentPosts(24)).map((r) => [r.id, r.p])); } catch (e) { /* Related ছাড়াই চলবে */ }
+          return htmlResponse(pageHTML(m[1], post, related));
+        }
         return noCache(res, 404); // সত্যিই নেই (বা অপ্রকাশিত) — ক্যাশ ছাড়া ৪০৪
       } catch (e) {
         // Firebase সাময়িক সমস্যা: ৪০৪ নয়, ক্যাশহীন ৫০৩ — ব্রাউজার/বট পরে আবার চেষ্টা করবে

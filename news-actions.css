@@ -108,6 +108,7 @@ img{max-width:100%;display:block}
 .detail-body img.cover{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin-bottom:20px;background:var(--img-bg)}
 .detail-body h1{font-family:var(--font-display);font-size:28px;line-height:1.3;margin:0 0 16px}
 .detail-body .body-text{font-size:var(--article-font-size,15.5px);line-height:1.9;color:var(--ink);white-space:pre-line}
+.detail-body .body-text.article-body{white-space:normal}
 .detail-body .author{margin-top:32px;padding-top:16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
 /* ---------- Like/Comment/View/Share/Translate অ্যাকশন বার — শুধু আইকন, এক সারিতে (post.js দ্বারা নিয়ন্ত্রিত) ---------- */
   .post-actions{display:flex;align-items:center;gap:8px;margin:2px 0 22px;padding-bottom:18px;border-bottom:1px solid var(--line)}
@@ -226,3 +227,19 @@ img{max-width:100%;display:block}
 .ad-slot.ad-on{display:block;margin:28px 0;text-align:center;min-height:100px;overflow:hidden}
 .ad-slot.ad-on::before{content:"বিজ্ঞাপন";display:block;font-size:10.5px;letter-spacing:.05em;color:var(--muted);margin-bottom:6px}
 .ad-slot.ad-on:has(ins[data-ad-status="unfilled"]){display:none}
+
+/* ---------- সংবাদের কাঠামো: উপশিরোনাম, অনুচ্ছেদ, Breadcrumb, তথ্যসূত্র (article-core.js ও news-template.mjs) ---------- */
+.article-body p{margin:0 0 1.05em}
+.article-body h2{font-family:var(--font-display);font-size:1.28em;line-height:1.4;margin:1.5em 0 .5em;color:var(--ink)}
+.article-body h3{font-family:var(--font-display);font-size:1.12em;line-height:1.4;margin:1.3em 0 .4em;color:var(--ink)}
+.article-body .article-note{font-size:.88em;color:var(--muted)}
+.breadcrumbs{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted);margin:0 0 14px;min-width:0}
+.breadcrumbs a{color:var(--brand);white-space:nowrap;flex-shrink:0}
+.breadcrumbs span[aria-current]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.post-meta time{font-variant-numeric:tabular-nums}
+.src-list{margin:24px 0 6px;font-size:14px;line-height:1.8}
+.src-list h2{font-family:var(--font-display);font-size:16px;margin:0 0 6px}
+.src-list .src-status{margin:0 0 6px;color:var(--muted);font-size:13px}
+.src-list ul{margin:0;padding-left:18px}
+.src-list a{color:var(--brand);word-break:break-word}
+.detail-body .author a{color:var(--ink);font-weight:700}

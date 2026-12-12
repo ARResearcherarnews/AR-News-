@@ -419,7 +419,6 @@
   <script>
     (function () {
       "use strict";
-      const IMGBB_API_KEY = "aede02b305570da9ff878b94285d9623";
       let selectedPackage = null;
       let packagesData = {};
       let paymentNumbers = { bkash: "", nagad: "" };
@@ -485,16 +484,22 @@
           }
         });
       });
+      // ছবি এখন Worker (/api/ad/upload) দিয়ে আপলোড হয়; ImgBB কী আর ব্রাউজারে নেই
       async function uploadToImgBB(file) {
-        const formData = new FormData();
-        formData.append("image", file);
-        const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
-          method: "POST",
-          body: formData,
+        const b64 = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result));
+          r.onerror = () => reject(new Error("ছবি পড়া যায়নি।"));
+          r.readAsDataURL(file);
         });
-        const result = await res.json();
-        if (result.success) return result.data.url;
-        throw new Error(result.error?.message || "ছবি আপলোড করা যায়নি।");
+        const res = await fetch("/api/ad/upload", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ image: b64 }),
+        });
+        const result = await res.json().catch(() => ({}));
+        if (res.ok && result.url) return result.url;
+        throw new Error(result.error || "ছবি আপলোড করা যায়নি।");
       }
       document.getElementById("adSubmitForm").addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -573,46 +578,50 @@
         const [cls, label] = map[status] || ["badge-ended", status];
         return `<span class="badge ${cls}">${label}</span>`;
       }
-      function loadUserAds(query) {
+      // advertisements নোড এখন শুধু অ্যাডমিন পড়তে পারে; ট্র্যাকিং Worker (/api/ad/track) দিয়ে — শুধু নিজের ইমেইল/ফোনের নিরাপদ তথ্য
+      async function loadUserAds(query) {
         const listDiv = document.getElementById("userAdsList");
         listDiv.innerHTML = `<p class="empty-state">তথ্য লোড হচ্ছে…</p>`;
-        if (!window.rtdb) {
-          listDiv.innerHTML = `<p class="empty-state">ডেটাবেস সংযোগ নেই।</p>`;
+        let data;
+        try {
+          const res = await fetch("/api/ad/track", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ q: query }),
+          });
+          data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            listDiv.innerHTML = `<p class="empty-state" style="color:var(--danger)">${esc(data.error || "তথ্য আনা যায়নি।")}</p>`;
+            return;
+          }
+        } catch (e) {
+          listDiv.innerHTML = `<p class="empty-state">সংযোগ নেই, পরে আবার চেষ্টা করুন।</p>`;
           return;
         }
-        window.rtdb.ref("advertisements").once("value", (snap) => {
-          listDiv.innerHTML = "";
-          const ads = snap.val() || {};
-          let matches = 0;
-          const q = query.toLowerCase();
-          Object.keys(ads).forEach((id) => {
-            const ad = ads[id];
-            if ((ad.email || "").toLowerCase() !== q && (ad.phone || "") !== query) return;
-            matches++;
-            let status = ad.status || "pending";
-            if (status === "running" && ad.endDate && Date.now() > ad.endDate) status = "ended";
-            const fmt = window.formatDate || ((v) => String(v));
-            const card = document.createElement("div");
-            card.className = "ad-item";
-            card.innerHTML = `
-              <div class="ad-item-head">
-                <h4>${esc(ad.title)}</h4>
-                ${statusBadge(status)}
-              </div>
-              <div class="ad-meta">
-                প্যাকেজ: ${esc(ad.packageName)} · ৳${Number(ad.packagePrice || 0).toLocaleString("bn-BD")}<br>
-                ${esc(ad.paymentMethod)} · TrxID: <code>${esc(ad.transactionId)}</code><br>
-                জমা: ${fmt(ad.createdAt)}
-                ${ad.startDate ? `<br>শুরু: ${fmt(ad.startDate)}` : ""}
-                ${ad.endDate ? `<br>শেষ: ${fmt(ad.endDate)}` : ""}
-              </div>
-            `;
-            listDiv.appendChild(card);
-          });
-          if (!matches) {
-            listDiv.innerHTML = `<p class="empty-state" style="color:var(--danger)">কোনো বিজ্ঞাপন পাওয়া যায়নি।</p>`;
-          }
+        listDiv.innerHTML = "";
+        const ads = data.ads || [];
+        const fmt = window.formatDate || ((v) => String(v));
+        ads.forEach((ad) => {
+          const card = document.createElement("div");
+          card.className = "ad-item";
+          card.innerHTML = `
+            <div class="ad-item-head">
+              <h4>${esc(ad.title)}</h4>
+              ${statusBadge(ad.status)}
+            </div>
+            <div class="ad-meta">
+              প্যাকেজ: ${esc(ad.packageName)} · ৳${Number(ad.packagePrice || 0).toLocaleString("bn-BD")}<br>
+              ${esc(ad.paymentMethod)}${ad.trxMasked ? ` · TrxID: <code>${esc(ad.trxMasked)}</code>` : ""}<br>
+              জমা: ${fmt(ad.createdAt)}
+              ${ad.startDate ? `<br>শুরু: ${fmt(ad.startDate)}` : ""}
+              ${ad.endDate ? `<br>শেষ: ${fmt(ad.endDate)}` : ""}
+            </div>
+          `;
+          listDiv.appendChild(card);
         });
+        if (!ads.length) {
+          listDiv.innerHTML = `<p class="empty-state" style="color:var(--danger)">কোনো বিজ্ঞাপন পাওয়া যায়নি।</p>`;
+        }
       }
       const saved = localStorage.getItem("ar_news_user_email");
       if (saved) {

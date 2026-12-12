@@ -1,179 +1,118 @@
-// AR News — Firebase থেকে প্রতিটি published পোস্টের জন্য স্ট্যাটিক HTML পেজ + sitemap.xml তৈরি করে।
-// পেজে নিউজের লেখা সরাসরি HTML-এ থাকে (গুগল ইনডেক্সের জন্য); Like/Comment/Share যোগ করে /news-actions.js।
-// চালানো: node build-news.mjs   (Node 18+)
+// AR News — Firebase থেকে প্রকাশিত পোস্টের স্ট্যাটিক HTML (/news/ID.html) তৈরি করে।
+// চালানো: node build-news.mjs   (Node 18+; কোনো dependency নেই)
+//
+// দায়িত্ব-ভাগ (Phase 8):
+//   • GitHub Actions + এই স্ক্রিপ্ট = শুধু স্ট্যাটিক /news/*.html স্ন্যাপশট (এবং ফলব্যাক sitemap.fallback.xml)।
+//   • Cloudflare Worker = লাইভ sitemap.xml / news-sitemap.xml / rss.xml / robots.txt এবং নতুন পোস্টের ডাইনামিক পেজ।
+//   • পেজের HTML একই news-template.mjs থেকে আসে — Worker ও এই স্ক্রিপ্টে কোনো পার্থক্য নেই।
+//
+// নিরাপত্তা (আগের সংস্করণ প্রথমে `rm -rf news` করত; Firebase ফাঁকা/ব্যর্থ হলে সব পেজ হারাতে পারত):
+//   • আগে সব পেজ অস্থায়ী ফোল্ডারে বানিয়ে যাচাই করি; তারপরই news/-এ বসাই। কোনো ধাপ ব্যর্থ হলে news/ অক্ষত থাকে।
+//   • শূন্য প্রকাশিত পোস্ট, বা আগের পেজের চেয়ে অনেক কম এলে (ডিফল্ট: >২০% মুছতে হলে) থামি — FORCE_PRUNE=1 দিলে তবেই চলে।
+//   • মোছা হয় শুধু সেই পেজ, যার পোস্ট Firebase-এ এখন আর প্রকাশিত নয় (আনপাবলিশ/মুছে ফেলা)। অন্য কিছু কখনো নয়।
 
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { pageHTML, relatedHTML } from "./news-template.mjs";
+import { sitemapXml } from "./seo-xml.mjs";
 
-const SITE = "https://arnews.info";
 const DB = "https://ar-news-ai-default-rtdb.firebaseio.com";
+const NEWS_DIR = "news";
+const TMP_DIR = ".news-build";
 
-const esc = (s) =>
-  String(s ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+export const isPublished = (p) => p && (p.status === "published" || p.published === true);
 
-const isPublished = (p) => p && (p.status === "published" || p.published === true);
-
-const fmtDate = (ms) =>
-  new Intl.DateTimeFormat("bn-BD", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "Asia/Dhaka",
-  }).format(new Date(Number(ms)));
-
-function pageHTML(id, p, related = "") {
-  const url = `${SITE}/news/${id}.html`;
-  const title = p.title || "AR News";
-  const body = p.description || p.body || "";
-  const desc = body.replace(/\s+/g, " ").trim().slice(0, 160);
-  const img = p.imageUrl || `${SITE}/logo.png`;
-  const published = p.createdAt ? new Date(Number(p.createdAt)).toISOString() : undefined;
-  const modified = p.updatedAt ? new Date(Number(p.updatedAt)).toISOString() : published;
-  const category = p.category || "সাধারণ";
-  const author = p.authorName || "AR News";
-
-  const ld = {
-    "@context": "https://schema.org",
-    "@type": "NewsArticle",
-    headline: title.slice(0, 110),
-    description: desc,
-    image: [img],
-    datePublished: published,
-    dateModified: modified,
-    author: { "@type": "Organization", name: author },
-    publisher: {
-      "@type": "Organization",
-      name: "AR News",
-      logo: { "@type": "ImageObject", url: `${SITE}/logo.png` },
-    },
-    mainEntityOfPage: url,
-  };
-
-  return `<!DOCTYPE html>
-<html lang="bn">
-<head>
-<meta charset="UTF-8">
-<script async src="/analytics.js?v=20261123"></script>
-<script>
-(function(){try{var t=localStorage.getItem("ar-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);var i=parseInt(localStorage.getItem("ar-fontsize-idx"),10),F=[14,15.5,17,18.5,20];if(i>=0&&i<F.length)document.documentElement.style.setProperty("--article-font-size",F[i]+"px");}catch(e){}})();
-</script>
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
-<title>${esc(title)} | AR News</title>
-<meta name="description" content="${esc(desc)}">
-<meta name="robots" content="index, follow, max-image-preview:large">
-<link rel="canonical" href="${esc(url)}">
-<link rel="icon" href="/logo.png">
-<meta property="og:type" content="article">
-<meta property="og:site_name" content="AR News">
-<meta property="og:locale" content="bn_BD">
-<meta property="og:title" content="${esc(title)}">
-<meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${esc(url)}">
-<meta property="og:image" content="${esc(img)}">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="${esc(title)}">
-<meta name="twitter:description" content="${esc(desc)}">
-<meta name="twitter:image" content="${esc(img)}">
-<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Tiro+Bangla&family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/news-actions.css?v=20261123">
-</head>
-<body>
-<div class="detail-top">
-  <a class="detail-back" href="/feed.html" aria-label="ফিরে যান">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-  </a>
-  <span>Full Story</span>
-</div>
-<main class="detail-body">
-  <article>
-    ${p.imageUrl ? `<img class="cover" src="${esc(p.imageUrl)}" alt="${esc(title)}" onerror="this.remove()">` : ""}
-    <div id="post-actions-mount"></div>
-    <div class="post-meta"><span class="dot"></span><span>${esc(category)}</span><span>·</span><span class="date">${p.createdAt ? esc(fmtDate(p.createdAt)) : ""}</span></div>
-    <h1 id="detail-title">${esc(title)}</h1>
-    <p class="body-text" id="detail-text">${esc(body)}</p>
-    <div class="ad-slot" data-slot="after_article" aria-label="বিজ্ঞাপন"></div>
-    <div class="author">Posted by: <strong>${esc(author)}</strong></div>
-  </article>
-  ${related}
-  <div class="ad-slot" data-slot="bottom" aria-label="বিজ্ঞাপন"></div>
-</main>
-<footer class="site-foot">
-  <a href="/about.html">About Us</a>
-  <a href="/contact.html">Contact Us</a>
-  <a href="/privacy.html">Privacy Policy</a>
-</footer>
-<script src="/news-actions.js?v=20261123" data-post-id="${esc(id)}" defer></script>
-</body>
-</html>
-`;
+export function selectPublished(data) {
+  return Object.entries(data || {})
+    .filter(([id, p]) => /^[\w-]+$/.test(id) && isPublished(p))
+    .sort((a, b) => (Number(b[1].publishedAt || b[1].createdAt) || 0) - (Number(a[1].publishedAt || a[1].createdAt) || 0));
 }
 
-function relatedHTML(id, p, all) {
-  const others = all.filter(([oid]) => oid !== id);
-  if (!others.length) return "";
-  const cat = p.category || "সাধারণ";
-  const same = others.filter(([, o]) => (o.category || "সাধারণ") === cat);
-  const rest = others.filter(([oid]) => !same.some(([sid]) => sid === oid));
-  const picks = [...same, ...rest].slice(0, 3);
-  const cards = picks
-    .map(([oid, o]) => {
-      const t = esc(o.title || "শিরোনামহীন");
-      const im = o.imageUrl
-        ? `<img src="${esc(o.imageUrl)}" alt="${t}" loading="lazy" onerror="this.remove()">`
-        : "";
-      return `<a class="related-card" href="/news/${encodeURIComponent(oid)}.html">${im}<div class="related-meta">${esc(o.category || "সাধারণ")}</div><h4>${t}</h4></a>`;
-    })
-    .join("\n      ");
-  return `<div class="related-posts">
-    <h2>Related Posts</h2>
-    <div class="related-grid">
-      ${cards}
-    </div>
-  </div>`;
+async function fetchPosts(tries = 4) {
+  let lastErr;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await fetch(`${DB}/posts.json`, { signal: AbortSignal.timeout(60000) });
+      if (!res.ok) throw new Error(`Firebase read failed: ${res.status}`);
+      const data = await res.json();
+      if (data !== null && typeof data !== "object") throw new Error("Firebase থেকে অপ্রত্যাশিত উত্তর");
+      return data || {};
+    } catch (e) {
+      lastErr = e;
+      await new Promise((r) => setTimeout(r, 2000 * (i + 1)));
+    }
+  }
+  throw lastErr;
+}
+
+// নতুন পেজ তৈরি করে (লেখা ছাড়া) — পরীক্ষা ও আসল বিল্ড দুটোতেই ব্যবহৃত
+export function renderAll(posts) {
+  return posts.map(([id, p]) => [id, pageHTML(id, p, relatedHTML(id, p, posts))]);
+}
+
+export function checkSafety({ publishedCount, existingIds, publishedIds, force = false, maxPruneRatio = 0.2 }) {
+  const stale = existingIds.filter((id) => !publishedIds.has(id));
+  if (publishedCount === 0 && existingIds.length > 0 && !force) {
+    return { ok: false, stale, reason: `Firebase-এ ০টি প্রকাশিত পোস্ট, অথচ ${existingIds.length}টি পেজ আছে — সম্ভবত Rules/নেটওয়ার্ক সমস্যা; কিছু মোছা হয়নি` };
+  }
+  if (existingIds.length > 0 && stale.length / existingIds.length > maxPruneRatio && !force) {
+    return { ok: false, stale, reason: `${stale.length}/${existingIds.length}টি পেজ মুছতে হতো (সীমা ${Math.round(maxPruneRatio * 100)}%) — সম্ভবত ডেটা-সমস্যা; কিছু মোছা হয়নি। সত্যিই দরকার হলে FORCE_PRUNE=1` };
+  }
+  return { ok: true, stale };
 }
 
 async function main() {
-  const res = await fetch(`${DB}/posts.json`);
-  if (!res.ok) throw new Error(`Firebase read failed: ${res.status}`);
-  const data = (await res.json()) || {};
+  const force = process.env.FORCE_PRUNE === "1";
+  const data = await fetchPosts();
+  const posts = selectPublished(data);
+  const publishedIds = new Set(posts.map(([id]) => id));
 
-  const posts = Object.entries(data)
-    .filter(([id, p]) => /^[\w-]+$/.test(id) && isPublished(p))
-    .sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
+  const existingIds = existsSync(NEWS_DIR)
+    ? (await readdir(NEWS_DIR)).filter((f) => f.endsWith(".html")).map((f) => f.slice(0, -5))
+    : [];
 
-  // আনপাবলিশ/মুছে ফেলা পোস্টের পুরোনো পেজ বাদ দিতে প্রতিবার নতুন করে বানাই
-  await rm("news", { recursive: true, force: true });
-  await mkdir("news", { recursive: true });
-
-  const urls = [
-    `  <url>\n    <loc>${SITE}/feed.html</loc>\n    <changefreq>hourly</changefreq>\n    <priority>1.0</priority>\n  </url>`,
-  ];
-
-  for (const [id, p] of posts) {
-    await writeFile(`news/${id}.html`, pageHTML(id, p, relatedHTML(id, p, posts)));
-    const last = p.updatedAt || p.createdAt;
-    urls.push(
-      `  <url>\n    <loc>${SITE}/news/${id}.html</loc>` +
-        (last ? `\n    <lastmod>${new Date(Number(last)).toISOString()}</lastmod>` : "") +
-        `\n  </url>`
-    );
+  const safety = checkSafety({ publishedCount: posts.length, existingIds, publishedIds, force });
+  if (!safety.ok) {
+    console.error("থামানো হয়েছে:", safety.reason);
+    process.exit(1);
   }
 
-  await writeFile(
-    "sitemap.xml",
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`
-  );
+  // ১) অস্থায়ী ফোল্ডারে বানাই ও যাচাই করি
+  await rm(TMP_DIR, { recursive: true, force: true });
+  await mkdir(TMP_DIR, { recursive: true });
+  const rendered = renderAll(posts);
+  for (const [id, html] of rendered) {
+    if (!html.includes("</html>") || !html.includes(`/news/${id}.html`)) throw new Error(`অসম্পূর্ণ পেজ: ${id}`);
+    await writeFile(`${TMP_DIR}/${id}.html`, html);
+  }
 
-  console.log(`Done: ${posts.length} posts`);
+  // ২) যাচাই পাস — এবার news/-এ বসাই (শুধু বদলানো/নতুন ফাইল লিখি)
+  await mkdir(NEWS_DIR, { recursive: true });
+  let written = 0;
+  for (const [id, html] of rendered) {
+    const target = `${NEWS_DIR}/${id}.html`;
+    let same = false;
+    try { same = (await readFile(target, "utf8")) === html; } catch (e) { /* নতুন ফাইল */ }
+    if (!same) { await rename(`${TMP_DIR}/${id}.html`, target); written++; }
+  }
+  await rm(TMP_DIR, { recursive: true, force: true });
+
+  // ৩) শুধু অপ্রকাশিত/মুছে-ফেলা পোস্টের পেজ সরাই
+  for (const id of safety.stale) {
+    await rm(`${NEWS_DIR}/${id}.html`, { force: true });
+    console.log("সরানো হলো (আর প্রকাশিত নয়):", id);
+  }
+
+  // ৪) ফলব্যাক সাইটম্যাপ (লাইভ সাইটম্যাপ Worker বানায়; Worker ব্যর্থ হলে এটি দেওয়া হয়)
+  await writeFile("sitemap.fallback.xml", sitemapXml(posts.map(([id, p]) => ({ id, p }))));
+
+  console.log(`Done: ${posts.length} posts, ${written} pages written, ${safety.stale.length} removed`);
 }
 
-main().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}
