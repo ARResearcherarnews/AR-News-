@@ -5,7 +5,7 @@
 import core from "./article-core.js";
 
 export const SITE = core.SITE;
-export const ASSET_V = "20261212"; // news-actions.css/js ক্যাশ-বাস্টার; ফাইল বদলালে এটা বাড়ান
+export const ASSET_V = "20261213"; // news-actions.css/js ক্যাশ-বাস্টার; ফাইল বদলালে এটা বাড়ান
 
 const { esc } = core;
 
@@ -95,15 +95,27 @@ ${pub ? `<meta property="article:published_time" content="${esc(core.iso(pub))}"
   <a class="detail-back" href="/feed.html" aria-label="ফিরে যান">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
   </a>
-  <span>Full Story</span>
+  <a class="detail-brand" href="/feed.html">
+    <img src="/logo.png" alt="" width="38" height="38">
+    <div><b>AR News</b><small>Research-backed news</small></div>
+  </a>
+  <div class="detail-actions">
+    <button class="detail-icon" id="detail-top-save" type="button" aria-label="সেভ করুন"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4z"/></svg></button>
+    <button class="detail-icon" id="detail-top-share" type="button" aria-label="শেয়ার করুন"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.3 10.8 7.4-4.3M8.3 13.2l7.4 4.3"/></svg></button>
+  </div>
 </div>
 <main class="detail-body">
   <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/feed.html">AR News</a><span aria-hidden="true">›</span><span aria-current="page">${esc(title)}</span></nav>
   <article>
+    <span class="px-cat">${esc(category)}</span>
+    <h1 id="detail-title">${esc(title)}</h1>
+    <div class="px-by">
+      <img class="px-av" src="/logo.png" alt="" width="38" height="38">
+      <div class="px-who"><strong>${authorHtml}</strong><small>${pub ? `<time class="date" datetime="${esc(core.iso(pub))}">${esc(core.fmtDate(pub))}</time>` : ""}${updated ? ` · আপডেট: <time datetime="${esc(core.iso(updated))}">${esc(core.fmtDate(updated))}</time>` : ""}</small></div>
+      <span class="px-read"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${core.readingMinutes(p).toLocaleString("bn-BD")} মিনিট পড়ুন</span>
+    </div>
     ${p.imageUrl ? `<img class="cover" src="${esc(p.imageUrl)}" alt="${esc(imgAlt)}" width="1280" height="720" fetchpriority="high" decoding="async" onerror="this.remove()">` : ""}
     <div id="post-actions-mount"></div>
-    <div class="post-meta"><span class="dot"></span><span>${esc(category)}</span><span>·</span>${pub ? `<time class="date" datetime="${esc(core.iso(pub))}">${esc(core.fmtDate(pub))}</time>` : ""}${updated ? `<span>·</span><span>আপডেট:</span> <time class="date" datetime="${esc(core.iso(updated))}">${esc(core.fmtDate(updated))}</time>` : ""}</div>
-    <h1 id="detail-title">${esc(title)}</h1>
     <div class="body-text article-body" id="detail-text">
 ${core.renderBody(core.bodyOf(p))}
     </div>

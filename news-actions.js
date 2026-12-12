@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  var V = "20261212";
+  var V = "20261213";
   var tag = document.currentScript;
   var m = location.pathname.match(/\/news\/([\w-]+?)(?:\.html)?\/?$/);
   var id = (tag && tag.getAttribute("data-post-id")) || (m && m[1]);
@@ -214,3 +214,11 @@
       if (window.console) console.warn("news-actions:", e && e.message);
     });
 })();
+
+/* হেডারের সেভ/শেয়ার আইকন → পোস্ট-অ্যাকশনের বোতাম */
+document.addEventListener("click", function (e) {
+  var b = e.target.closest && e.target.closest("#detail-top-save,#detail-top-share");
+  if (!b) return;
+  var t = document.getElementById(b.id === "detail-top-save" ? "post-bookmark-btn" : "post-share-btn");
+  if (t) t.click();
+});
