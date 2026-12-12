@@ -15,7 +15,7 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promise
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { pageHTML, relatedHTML } from "./news-template.mjs";
-import { sitemapXml } from "./seo-xml.mjs";
+import { sitemapXml, newsSitemapXml, rssXml } from "./seo-xml.mjs";
 
 const DB = "https://ar-news-ai-default-rtdb.firebaseio.com";
 const NEWS_DIR = "news";
@@ -105,7 +105,12 @@ async function main() {
   }
 
   // ৪) ফলব্যাক সাইটম্যাপ (লাইভ সাইটম্যাপ Worker বানায়; Worker ব্যর্থ হলে এটি দেওয়া হয়)
-  await writeFile("sitemap.fallback.xml", sitemapXml(posts.map(([id, p]) => ({ id, p }))));
+  const items = posts.map(([id, p]) => ({ id, p }));
+  await writeFile("sitemap.fallback.xml", sitemapXml(items));
+  // সাইট GitHub Pages থেকে চললে Worker নেই — তাই স্ট্যাটিক ফাইলও লিখি। Worker সামনে থাকলে সে-ই লাইভ ভার্সন দেয় (run_worker_first)।
+  await writeFile("sitemap.xml", sitemapXml(items));
+  await writeFile("news-sitemap.xml", newsSitemapXml(items, Date.now()));
+  await writeFile("rss.xml", rssXml(items));
 
   console.log(`Done: ${posts.length} posts, ${written} pages written, ${safety.stale.length} removed`);
 }
