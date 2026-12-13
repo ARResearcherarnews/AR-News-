@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
   <url>
+    <loc>https://arnews.info/news/-P8jxHMgxtq7JW-U6Yhk.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-13T15:11:06.732Z</news:publication_date>
+      <news:title>GTA 6 বিতর্ক ও গেমপ্লে সংক্রান্ত সাম্প্রতিক তথ্য</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P8im9-KiRWLdnYXZvzA.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-13T09:42:51.668Z</news:publication_date>
+      <news:title>সিম নিবন্ধনে নতুন কড়াকড়ি: সাত দিন অপেক্ষার প্রস্তাব বিটিআরসির</news:title>
+    </news:news>
+  </url>
+  <url>
     <loc>https://arnews.info/news/-P8h22YA2dKdXVkO6xnb.html</loc>
     <news:news>
       <news:publication>
@@ -75,28 +97,6 @@
       </news:publication>
       <news:publication_date>2026-12-12T01:38:13.134Z</news:publication_date>
       <news:title>শেষ হলো গঙ্গা পানি বণ্টন চুক্তির মেয়াদ, নতুন চুক্তি নিয়ে অনিশ্চয়তা</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8__GqGExcUVv7fZR2z.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-11T14:50:00.977Z</news:publication_date>
-      <news:title>সোনার দামে বড় পতন ভরিতে কমল ৫,২৪৯ টাকা</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8ZKFzkXZwLKkjuofrY.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-11T09:00:25.968Z</news:publication_date>
-      <news:title>ইসরায়েলের নতুন প্রধানমন্ত্রী আইজেনকট, নেতানিয়াহুর বিদায়কে বিজয় দেখছে ইরান</news:title>
     </news:news>
   </url>
 </urlset>
