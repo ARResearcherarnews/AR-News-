@@ -1,6 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
   <url>
+    <loc>https://arnews.info/news/-P8nYv5blyLW1elvUgRB.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-14T07:58:46.695Z</news:publication_date>
+      <news:title>৩৫ বছর পর ফের আকাশে সোমালি এয়ারলাইন্স</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P8mqLPX4z-8t1MWz37a.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-14T04:39:39.938Z</news:publication_date>
+      <news:title>ইরান যুদ্ধ নিয়ে ট্রাম্পের নীতিতে অসন্তুষ্ট মার্কিন ভোটাররা</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P8mowVHV85bni6D-9ro.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-14T04:33:31.666Z</news:publication_date>
+      <news:title>সীমান্তে দুজনকে পুশ ইনের চেষ্টা বিএসএফের |বিজিবির বাধায় ব্যর্থ</news:title>
+    </news:news>
+  </url>
+  <url>
     <loc>https://arnews.info/news/-P8jxHMgxtq7JW-U6Yhk.html</loc>
     <news:news>
       <news:publication>
@@ -75,28 +108,6 @@
       </news:publication>
       <news:publication_date>2026-12-12T15:08:31.616Z</news:publication_date>
       <news:title>বাংলাদেশের আকাশসীমায় অজ্ঞাত উড়ন্ত বস্তু ভূপাতিত করল বিমান বাহিনী</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8bu6afYsgUJuvI91nn.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-12T01:40:18.475Z</news:publication_date>
-      <news:title>১৫০ বছর পর মালদ্বীপে ঘূর্ণিঝড় কানির আঘাত, জাতীয় দুর্যোগ ঘোষণা</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8btd-D9MsxDXaYewf5.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-12T01:38:13.134Z</news:publication_date>
-      <news:title>শেষ হলো গঙ্গা পানি বণ্টন চুক্তির মেয়াদ, নতুন চুক্তি নিয়ে অনিশ্চয়তা</news:title>
     </news:news>
   </url>
 </urlset>
