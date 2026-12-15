@@ -1,6 +1,50 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
   <url>
+    <loc>https://arnews.info/news/-P8rcdA7cfRx4HdCy4hp.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-15T02:57:52.840Z</news:publication_date>
+      <news:title>মহাকাশ থেকে দৃশ্যমান আমাজনের বন উজাড় ও অবৈধ খনন</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P8rbigPyB42LoHvATtr.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-15T02:53:53.306Z</news:publication_date>
+      <news:title>জি-২০ সম্মেলনে ইউক্রেন যুদ্ধবিরতি নিয়ে পুতিনের ঘোষণা</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P8raqxiELnAFIoyrumt.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-15T02:50:05.038Z</news:publication_date>
+      <news:title>এলপিজির দাম নির্ধারণে কমিটির কার্যক্রম চালাতে বাধা নেই</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P8oXn0cIyYr7szxBJDA.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-14T12:33:28.680Z</news:publication_date>
+      <news:title>গঙ্গা চুক্তি না হলে ভারতও বিপদে পড়বে: পানিসম্পদ মন্ত্রী</news:title>
+    </news:news>
+  </url>
+  <url>
     <loc>https://arnews.info/news/-P8nYv5blyLW1elvUgRB.html</loc>
     <news:news>
       <news:publication>
@@ -53,61 +97,6 @@
       </news:publication>
       <news:publication_date>2026-12-13T09:42:51.668Z</news:publication_date>
       <news:title>সিম নিবন্ধনে নতুন কড়াকড়ি: সাত দিন অপেক্ষার প্রস্তাব বিটিআরসির</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8h22YA2dKdXVkO6xnb.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-13T01:37:27.243Z</news:publication_date>
-      <news:title>বাংলাদেশে টিকার সংকট: স্বাস্থ্য অধিদপ্তরের স্বীকারোক্তি</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8h14V39qYt7LYfzAzz.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-13T01:33:13.092Z</news:publication_date>
-      <news:title>নিজস্ব বাংলা এআই মডেল তৈরির পরিকল্পনা সরকারের</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8h-UjfOkL6NGegqWhQ.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-13T01:26:16.299Z</news:publication_date>
-      <news:title>সৃজনশীল খাতে ৫ লাখ কর্মসংস্থানের লক্ষ্য সরকারের</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8enVTS8DhZ3LgTfF56.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-12T15:10:16.989Z</news:publication_date>
-      <news:title>ফরিদপুরে বিস্ফোরণে শিশুর মৃত্যু: হেলিকপ্টার থেকে বস্তু নিক্ষেপের অভিযোগ</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8en5k0pcjtAAgZ2L7t.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-12T15:08:31.616Z</news:publication_date>
-      <news:title>বাংলাদেশের আকাশসীমায় অজ্ঞাত উড়ন্ত বস্তু ভূপাতিত করল বিমান বাহিনী</news:title>
     </news:news>
   </url>
 </urlset>
