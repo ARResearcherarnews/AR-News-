@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
   <url>
+    <loc>https://arnews.info/news/-P8xK6D4dcivrpUnkKU6.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-16T05:30:16.325Z</news:publication_date>
+      <news:title>সাকার মাছ কেন এটি দেশীয় জলাশয়ের জন্য বড় হুমকি?</news:title>
+    </news:news>
+  </url>
+  <url>
     <loc>https://arnews.info/news/-P8wcAXjRacqGT1GAC9K.html</loc>
     <news:news>
       <news:publication>
@@ -86,50 +97,6 @@
       </news:publication>
       <news:publication_date>2026-12-15T02:50:05.038Z</news:publication_date>
       <news:title>এলপিজির দাম নির্ধারণে কমিটির কার্যক্রম চালাতে বাধা নেই</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8oXn0cIyYr7szxBJDA.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-14T12:33:28.680Z</news:publication_date>
-      <news:title>গঙ্গা চুক্তি না হলে ভারতও বিপদে পড়বে: পানিসম্পদ মন্ত্রী</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8nYv5blyLW1elvUgRB.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-14T07:58:46.695Z</news:publication_date>
-      <news:title>৩৫ বছর পর ফের আকাশে সোমালি এয়ারলাইন্স</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8mqLPX4z-8t1MWz37a.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-14T04:39:39.938Z</news:publication_date>
-      <news:title>ইরান যুদ্ধ নিয়ে ট্রাম্পের নীতিতে অসন্তুষ্ট মার্কিন ভোটাররা</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8mowVHV85bni6D-9ro.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-14T04:33:31.666Z</news:publication_date>
-      <news:title>সীমান্তে দুজনকে পুশ ইনের চেষ্টা বিএসএফের |বিজিবির বাধায় ব্যর্থ</news:title>
     </news:news>
   </url>
 </urlset>

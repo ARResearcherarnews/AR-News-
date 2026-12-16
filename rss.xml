@@ -4,8 +4,17 @@
 <link>https://arnews.info/feed.html</link>
 <description>AR News — যাচাইভিত্তিক বাংলা সংবাদ</description>
 <language>bn</language>
-<lastBuildDate>Wed, 16 Dec 2026 02:13:57 GMT</lastBuildDate>
+<lastBuildDate>Wed, 16 Dec 2026 05:30:16 GMT</lastBuildDate>
 <atom:link href="https://arnews.info/rss.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>সাকার মাছ কেন এটি দেশীয় জলাশয়ের জন্য বড় হুমকি?</title>
+<link>https://arnews.info/news/-P8xK6D4dcivrpUnkKU6.html</link>
+<guid isPermaLink="true">https://arnews.info/news/-P8xK6D4dcivrpUnkKU6.html</guid>
+<pubDate>Wed, 16 Dec 2026 05:30:16 GMT</pubDate>
+<dc:creator>AR News</dc:creator>
+<category>জাতীয়</category>
+<description>সাকার মাছ কেন ক্ষতিকর এবং এটি নিয়ন্ত্রণে সরকারের পদক্ষেপ সম্পর্কে বিস্তারিত জানুন।</description>
+</item>
 <item>
 <title>হামের উপসর্গ নিয়ে মৃত্যু ও আক্রান্তের সর্বশেষ পরিস্থিতি</title>
 <link>https://arnews.info/news/-P8wcAXjRacqGT1GAC9K.html</link>
@@ -356,14 +365,5 @@
 <dc:creator>Abdul Rohim</dc:creator>
 <category>আন্তর্জাতিক</category>
 <description>ভারতের ওড়িশার বালেশ্বর জেলায় রহস্যজনকভাবে ১৩ জনের মৃত্যু হয়েছে। সিমুলিয়া থানার আডা ও ঈশ্বরপুর এলাকায় আরও ২৫ জনের বেশি অসুস্থ হয়ে হাসপাতালে চিকিৎসাধীন।</description>
-</item>
-<item>
-<title>মহাকাশে নতুন অস্ত্রের পরীক্ষা চীনকে ঘিরে বাড়ছে বৈশ্বিক উদ্বেগ</title>
-<link>https://arnews.info/news/-P80MxoO_KWjgV-yV3ft.html</link>
-<guid isPermaLink="true">https://arnews.info/news/-P80MxoO_KWjgV-yV3ft.html</guid>
-<pubDate>Fri, 04 Dec 2026 14:05:30 GMT</pubDate>
-<dc:creator>Abdul Rohim</dc:creator>
-<category>আন্তর্জাতিক</category>
-<description>চীন কক্ষপথে নতুন মহাকাশ অস্ত্রের পরীক্ষা চালিয়েছে। এই ঘটনায় যুক্তরাষ্ট্রসহ বিশ্বজুড়ে মহাকাশ সামরিকায়নের ঝুঁকি ও নিরাপত্তা নিয়ে উদ্বেগ তৈরি হয়েছে।</description>
 </item>
 </channel></rss>
