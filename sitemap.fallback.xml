@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://arnews.info/feed.html</loc>
-    <lastmod>2026-12-17T00:33:57.903Z</lastmod>
+    <lastmod>2026-12-17T12:08:56.854Z</lastmod>
     <changefreq>hourly</changefreq>
     <priority>1.0</priority>
   </url>
@@ -50,6 +50,30 @@
     <loc>https://arnews.info/privacy.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P92twwLAxwAj7t5hZJs.html</loc>
+    <lastmod>2026-12-17T12:08:56.854Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P92kJj-TZ_sp-l0mlSB.html</loc>
+    <lastmod>2026-12-17T11:26:52.864Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P92jr6_21gmHLNuKK9E.html</loc>
+    <lastmod>2026-12-17T11:24:51.557Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P92jFLkVMweDKjK8Yq6.html</loc>
+    <lastmod>2026-12-17T11:22:12.784Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://arnews.info/news/-P90PsXEXFL9v142GPyg.html</loc>
