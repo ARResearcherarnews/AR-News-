@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
   <url>
+    <loc>https://arnews.info/news/-P95ZguwTsN3TJ0uJVGi.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-18T00:34:57.852Z</news:publication_date>
+      <news:title>চার খাতে বাংলাদেশকে ৭৯৫ মিলিয়ন ডলার ঋণ দিচ্ছে এডিবি</news:title>
+    </news:news>
+  </url>
+  <url>
     <loc>https://arnews.info/news/-P92twwLAxwAj7t5hZJs.html</loc>
     <news:news>
       <news:publication>
@@ -64,61 +75,6 @@
       </news:publication>
       <news:publication_date>2026-12-17T00:27:52.990Z</news:publication_date>
       <news:title>যুক্তরাষ্ট্রে নভেম্বরে কর্মসংস্থান কমল ৬ হাজার</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8xK6D4dcivrpUnkKU6.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-16T05:30:16.325Z</news:publication_date>
-      <news:title>সাকার মাছ কেন এটি দেশীয় জলাশয়ের জন্য বড় হুমকি?</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8wcAXjRacqGT1GAC9K.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-16T02:13:57.551Z</news:publication_date>
-      <news:title>হামের উপসর্গ নিয়ে মৃত্যু ও আক্রান্তের সর্বশেষ পরিস্থিতি</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8wbS06dj0e2QQOkPQY.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-16T02:10:46.983Z</news:publication_date>
-      <news:title>খোলাবাজারে ডলারের সর্বোচ্চ দাম ১২৬ টাকা ৫০ পয়সা নির্ধারণ</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8wb1qCORkDzXtz_Pz1.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-16T02:08:59.789Z</news:publication_date>
-      <news:title>ক্যানসার প্রতিরোধী ওষুধ ট্যাক্সল তৈরির নতুন জৈবিক পদ্ধতি আবিষ্কার</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P8wah5R_u-gB0ohw0Mc.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-16T02:07:30.716Z</news:publication_date>
-      <news:title>মহান বিজয় দিবস: সাভারে যান চলাচল সীমিত, বিভিন্ন স্থানে বিশেষ আয়োজন</news:title>
     </news:news>
   </url>
 </urlset>

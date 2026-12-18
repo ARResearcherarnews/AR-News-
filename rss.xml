@@ -4,8 +4,17 @@
 <link>https://arnews.info/feed.html</link>
 <description>AR News — যাচাইভিত্তিক বাংলা সংবাদ</description>
 <language>bn</language>
-<lastBuildDate>Thu, 17 Dec 2026 12:08:56 GMT</lastBuildDate>
+<lastBuildDate>Fri, 18 Dec 2026 00:34:57 GMT</lastBuildDate>
 <atom:link href="https://arnews.info/rss.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>চার খাতে বাংলাদেশকে ৭৯৫ মিলিয়ন ডলার ঋণ দিচ্ছে এডিবি</title>
+<link>https://arnews.info/news/-P95ZguwTsN3TJ0uJVGi.html</link>
+<guid isPermaLink="true">https://arnews.info/news/-P95ZguwTsN3TJ0uJVGi.html</guid>
+<pubDate>Fri, 18 Dec 2026 00:34:57 GMT</pubDate>
+<dc:creator>AR News</dc:creator>
+<category>বাংলাদেশ</category>
+<description>শিক্ষা, কৃষি, পানি ও রেল খাতের উন্নয়নে এশীয় উন্নয়ন ব্যাংকের (এডিবি) সঙ্গে প্রায় ৭৯৫ মিলিয়ন ডলারের ঋণচুক্তি করেছে বাংলাদেশ।</description>
+</item>
 <item>
 <title>স্মার্টফোনের বিকল্প ডিভাইস তৈরির পথে ওপেনএআই</title>
 <link>https://arnews.info/news/-P92twwLAxwAj7t5hZJs.html</link>
@@ -356,14 +365,5 @@
 <dc:creator>Abdul Rohim</dc:creator>
 <category>আন্তর্জাতিক</category>
 <description>মহাকাশে নতুন অস্ত্র পরীক্ষার দাবি করেছে যুক্তরাষ্ট্র, যা প্রত্যাখ্যান করেছে চীন। জানুন বিস্তারিত।</description>
-</item>
-<item>
-<title>১২ বছর পর নিখোঁজ এমএইচ৩৭০ বিমানের ধ্বংসাবশেষ অনুসন্ধানে নতুন অভিযান</title>
-<link>https://arnews.info/news/-P8DwK-SCUheni62UIzd.html</link>
-<guid isPermaLink="true">https://arnews.info/news/-P8DwK-SCUheni62UIzd.html</guid>
-<pubDate>Mon, 07 Dec 2026 05:19:25 GMT</pubDate>
-<dc:creator>Abdul Rohim</dc:creator>
-<category>আন্তর্জাতিক</category>
-<description>দীর্ঘ ১২ বছর পর নিখোঁজ মালয়েশীয় বিমান এমএইচ৩৭০-এর ধ্বংসাবশেষ অনুসন্ধানে নতুন অভিযান শুরু হয়েছে। ওশান ইনফিনিটির মাধ্যমে দক্ষিণ ভারত মহাসাগরে চলছে তল্লাশি।</description>
 </item>
 </channel></rss>
