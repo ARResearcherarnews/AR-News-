@@ -4,15 +4,24 @@
 <link>https://arnews.info/feed.html</link>
 <description>AR News — যাচাইভিত্তিক বাংলা সংবাদ</description>
 <language>bn</language>
-<lastBuildDate>Sat, 19 Dec 2026 01:01:13 GMT</lastBuildDate>
+<lastBuildDate>Sat, 19 Dec 2026 12:28:44 GMT</lastBuildDate>
 <atom:link href="https://arnews.info/rss.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>মাদারীপুর ও গোপালগঞ্জে সংঘর্ষে নিহত ৪, আহত ৬১</title>
+<link>https://arnews.info/news/-P9DGeH8bFNo66z7X_gs.html</link>
+<guid isPermaLink="true">https://arnews.info/news/-P9DGeH8bFNo66z7X_gs.html</guid>
+<pubDate>Sat, 19 Dec 2026 12:28:44 GMT</pubDate>
+<dc:creator>AR News</dc:creator>
+<category>বাংলাদেশ</category>
+<description>মাদারীপুর ও গোপালগঞ্জে নিষিদ্ধ আওয়ামী লীগের নেতাকর্মীদের সঙ্গে পুলিশ ও বিজিবির সংঘর্ষে চারজন নিহত ও ৬১ জন আহত হয়েছেন। বিস্তারিত পড়ুন।</description>
+</item>
 <item>
 <title>২০২৭ সালের মধ্যে লেবানন ছাড়বে ইউনিফিল: নিরাপত্তা পরিষদের সিদ্ধান্ত</title>
 <link>https://arnews.info/news/-P9AoIzKDdjr9iu05po8.html</link>
 <guid isPermaLink="true">https://arnews.info/news/-P9AoIzKDdjr9iu05po8.html</guid>
 <pubDate>Sat, 19 Dec 2026 01:01:13 GMT</pubDate>
-<dc:creator>AR News ডেস্ক</dc:creator>
-<category>জাতীয়</category>
+<dc:creator>AR News</dc:creator>
+<category>আন্তর্জাতিক</category>
 <description>জাতিসংঘ নিরাপত্তা পরিষদ লেবাননে নিয়োজিত শান্তিরক্ষী বাহিনী ইউনিফিলকে ২০২৭ সালের মধ্যে ধাপে ধাপে সরিয়ে নেওয়ার প্রস্তাব অনুমোদন করেছে।</description>
 </item>
 <item>
@@ -356,14 +365,5 @@
 <dc:creator>Abdul Rohim</dc:creator>
 <category>বাংলাদেশ</category>
 <description>বাংলাদেশ ও জাপানের মধ্যে অর্থনৈতিক অংশীদারত্ব চুক্তি সই হয়েছে। এর ফলে বাংলাদেশি পণ্য জাপানি বাজারে শুল্কমুক্ত সুবিধা পাবে। বিস্তারিত পড়ুন।</description>
-</item>
-<item>
-<title>একনেকে ৭২ হাজার ৭৪৫ কোটি টাকার ৮ প্রকল্প অনুমোদন</title>
-<link>https://arnews.info/news/-P8O-V0LETUkCVzEjRmm.html</link>
-<guid isPermaLink="true">https://arnews.info/news/-P8O-V0LETUkCVzEjRmm.html</guid>
-<pubDate>Wed, 09 Dec 2026 04:13:53 GMT</pubDate>
-<dc:creator>Abdul Rohim</dc:creator>
-<category>জাতীয়</category>
-<description>একনেক সভায় ৭২ হাজার ৭৪৫ কোটি ২২ লাখ টাকা ব্যয়ে আটটি উন্নয়ন প্রকল্প অনুমোদন দেওয়া হয়েছে। সভায় সভাপতিত্ব করেন প্রধানমন্ত্রী তারেক রহমান।</description>
 </item>
 </channel></rss>

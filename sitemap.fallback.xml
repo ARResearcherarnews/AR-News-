@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://arnews.info/feed.html</loc>
-    <lastmod>2026-12-19T01:01:13.279Z</lastmod>
+    <lastmod>2026-12-19T12:28:44.041Z</lastmod>
     <changefreq>hourly</changefreq>
     <priority>1.0</priority>
   </url>
@@ -52,8 +52,14 @@
     <priority>0.3</priority>
   </url>
   <url>
+    <loc>https://arnews.info/news/-P9DGeH8bFNo66z7X_gs.html</loc>
+    <lastmod>2026-12-19T12:28:44.041Z</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://arnews.info/news/-P9AoIzKDdjr9iu05po8.html</loc>
-    <lastmod>2026-12-19T01:01:13.279Z</lastmod>
+    <lastmod>2026-12-19T12:24:04.405Z</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
