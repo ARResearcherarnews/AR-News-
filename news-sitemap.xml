@@ -1,6 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
   <url>
+    <loc>https://arnews.info/news/-P9c76ujwqk6X2JN-8Vp.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-24T12:57:11.599Z</news:publication_date>
+      <news:title>২০২৭ শিক্ষাবর্ষের বই বিতরণ কার্যক্রম উদ্বোধন করলেন প্রধানমন্ত্রী</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P9c6dOTegvoL2KjNMjP.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-24T12:55:06.590Z</news:publication_date>
+      <news:title>চীনের কাছ থেকে ২০টি জে-১০সিই যুদ্ধবিমান কিনছে বাংলাদেশ</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P9c6IslpxLe_AAt-599.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-24T12:53:38.481Z</news:publication_date>
+      <news:title>ঢাকাসহ দেশে মাঝারি মাত্রার ভূমিকম্প অনুভূত</news:title>
+    </news:news>
+  </url>
+  <url>
     <loc>https://arnews.info/news/-P9WSbR3bEuT9zBwpGCn.html</loc>
     <news:news>
       <news:publication>
@@ -20,28 +53,6 @@
       </news:publication>
       <news:publication_date>2026-12-23T05:51:32.596Z</news:publication_date>
       <news:title>সাইবার হামলায় ১৪ আর্থিক প্রতিষ্ঠানের ডিজিটাল লেনদেন ব্যাহত</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P9Sql8oy9lhPNq28Snr.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-22T13:05:09.748Z</news:publication_date>
-      <news:title>পাঁচ মাসে এডিপি বাস্তবায়ন ৯.৬৫ শতাংশ, যা গত কয়েক বছরের মধ্যে সর্বনিম্ন</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P9Sq92CJIUctxMgB5p-.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-22T13:02:29.581Z</news:publication_date>
-      <news:title>সাইবার হামলার আশঙ্কায় দুই ডজনের বেশি ব্যাংকের ডিজিটাল সেবা সীমিত</news:title>
     </news:news>
   </url>
 </urlset>
