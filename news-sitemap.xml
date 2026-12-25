@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
   <url>
+    <loc>https://arnews.info/news/-P9eWxh3FmbfhLjVaHPA.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-25T00:09:19.940Z</news:publication_date>
+      <news:title>মালয়েশিয়ায় হোটেলে অভিযান: ১৯ বাংলাদেশি আটক</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P9eWTWYis3bSZs9Qx25.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-25T00:07:12.227Z</news:publication_date>
+      <news:title>দেশের ১৮ জেলায় সহিংসতা: নিহত ৪, নিরাপত্তা জোরদারের নির্দেশ</news:title>
+    </news:news>
+  </url>
+  <url>
     <loc>https://arnews.info/news/-P9c76ujwqk6X2JN-8Vp.html</loc>
     <news:news>
       <news:publication>
