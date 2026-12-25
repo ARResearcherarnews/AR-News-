@@ -55,26 +55,4 @@
       <news:title>ঢাকাসহ দেশে মাঝারি মাত্রার ভূমিকম্প অনুভূত</news:title>
     </news:news>
   </url>
-  <url>
-    <loc>https://arnews.info/news/-P9WSbR3bEuT9zBwpGCn.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-23T05:53:45.220Z</news:publication_date>
-      <news:title>প্রথমবারের মতো বিদেশে ডিম রপ্তানির প্রস্তুতি বাংলাদেশের</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P9WS62oEykScaXvoAu9.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-23T05:51:32.596Z</news:publication_date>
-      <news:title>সাইবার হামলায় ১৪ আর্থিক প্রতিষ্ঠানের ডিজিটাল লেনদেন ব্যাহত</news:title>
-    </news:news>
-  </url>
 </urlset>
