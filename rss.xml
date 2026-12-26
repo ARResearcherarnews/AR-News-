@@ -4,8 +4,26 @@
 <link>https://arnews.info/feed.html</link>
 <description>AR News — যাচাইভিত্তিক বাংলা সংবাদ</description>
 <language>bn</language>
-<lastBuildDate>Fri, 25 Dec 2026 00:09:19 GMT</lastBuildDate>
+<lastBuildDate>Sat, 26 Dec 2026 00:09:55 GMT</lastBuildDate>
 <atom:link href="https://arnews.info/rss.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>শাহজালাল বিমানবন্দরে নিরাপত্তা জোরদার, মোতায়েন সোয়াট</title>
+<link>https://arnews.info/news/-P9jfg3uEf1cQX6g5sP5.html</link>
+<guid isPermaLink="true">https://arnews.info/news/-P9jfg3uEf1cQX6g5sP5.html</guid>
+<pubDate>Sat, 26 Dec 2026 00:09:55 GMT</pubDate>
+<dc:creator>AR News</dc:creator>
+<category>বাংলাদেশ</category>
+<description>রাজনৈতিক পরিস্থিতির কারণে ঢাকার হযরত শাহজালাল আন্তর্জাতিক বিমানবন্দরে সোয়াট মোতায়েন ও নিরাপত্তা জোরদার করা হয়েছে। যাত্রীদের পরিচয় যাচাই বাধ্যতামূলক করা হয়েছে।</description>
+</item>
+<item>
+<title>শেখ হাসিনার দেশে ফেরা নিয়ে ধোঁয়াশা: রাজনৈতিক নাটকের অভিযোগ</title>
+<link>https://arnews.info/news/-P9jex0Cyv3tpyBEqFEE.html</link>
+<guid isPermaLink="true">https://arnews.info/news/-P9jex0Cyv3tpyBEqFEE.html</guid>
+<pubDate>Sat, 26 Dec 2026 00:06:42 GMT</pubDate>
+<dc:creator>AR News</dc:creator>
+<category>বাংলাদেশ</category>
+<description>শেখ হাসিনার দেশে ফেরা নিয়ে তৈরি হওয়া ধোঁয়াশা ও রাজনৈতিক বিতর্কের সর্বশেষ পরিস্থিতি নিয়ে একটি নিরপেক্ষ প্রতিবেদন।</description>
+</item>
 <item>
 <title>মালয়েশিয়ায় হোটেলে অভিযান: ১৯ বাংলাদেশি আটক</title>
 <link>https://arnews.info/news/-P9eWxh3FmbfhLjVaHPA.html</link>
@@ -347,23 +365,5 @@
 <dc:creator>AR News</dc:creator>
 <category>বাংলাদেশ</category>
 <description>বাংলাদেশ-ভারত সীমান্তে পুশ-ইন চেষ্টার অভিযোগ প্রত্যাখ্যান করেছে বিজিবি। দিল্লিতে বিএসএফ-বিজিবি বৈঠকে সীমান্ত শৃঙ্খলা বজায় রাখার প্রতিশ্রুতি দেওয়া হয়েছে।</description>
-</item>
-<item>
-<title>GTA 6 বিতর্ক ও গেমপ্লে সংক্রান্ত সাম্প্রতিক তথ্য</title>
-<link>https://arnews.info/news/-P8jxHMgxtq7JW-U6Yhk.html</link>
-<guid isPermaLink="true">https://arnews.info/news/-P8jxHMgxtq7JW-U6Yhk.html</guid>
-<pubDate>Sun, 13 Dec 2026 15:11:06 GMT</pubDate>
-<dc:creator>AR News</dc:creator>
-<category>বিনোদন</category>
-<description>GTA 6 গেমটি নিয়ে সাম্প্রতিক বিতর্ক, অপরাধের পরিসংখ্যান ও গেমপ্লে সংক্রান্ত বিস্তারিত তথ্য জানুন এই প্রতিবেদনে।</description>
-</item>
-<item>
-<title>সিম নিবন্ধনে নতুন কড়াকড়ি: সাত দিন অপেক্ষার প্রস্তাব বিটিআরসির</title>
-<link>https://arnews.info/news/-P8im9-KiRWLdnYXZvzA.html</link>
-<guid isPermaLink="true">https://arnews.info/news/-P8im9-KiRWLdnYXZvzA.html</guid>
-<pubDate>Sun, 13 Dec 2026 09:42:51 GMT</pubDate>
-<dc:creator>AR News</dc:creator>
-<category>বাংলাদেশ</category>
-<description>বিটিআরসির নতুন প্রস্তাব অনুযায়ী, একজন গ্রাহক সর্বোচ্চ পাঁচটি সিম রাখতে পারবেন এবং নতুন সিম নিতে সাত দিন অপেক্ষা করতে হবে। বিস্তারিত জানুন।</description>
 </item>
 </channel></rss>

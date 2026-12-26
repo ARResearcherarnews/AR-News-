@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
   <url>
+    <loc>https://arnews.info/news/-P9jfg3uEf1cQX6g5sP5.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-26T00:09:55.258Z</news:publication_date>
+      <news:title>শাহজালাল বিমানবন্দরে নিরাপত্তা জোরদার, মোতায়েন সোয়াট</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P9jex0Cyv3tpyBEqFEE.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-26T00:06:42.509Z</news:publication_date>
+      <news:title>শেখ হাসিনার দেশে ফেরা নিয়ে ধোঁয়াশা: রাজনৈতিক নাটকের অভিযোগ</news:title>
+    </news:news>
+  </url>
+  <url>
     <loc>https://arnews.info/news/-P9eWxh3FmbfhLjVaHPA.html</loc>
     <news:news>
       <news:publication>
