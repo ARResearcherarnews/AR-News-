@@ -1,6 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
   <url>
+    <loc>https://arnews.info/news/-P9opg6bVCNn76cO5Ezu.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-27T00:11:42.951Z</news:publication_date>
+      <news:title>ইসলামী ব্যাংকের নতুন চেয়ারম্যান মো. খুরশীদ আলম</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P9oozXBqtPf4FKWgw2e.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-27T00:08:40.332Z</news:publication_date>
+      <news:title>কেরানীগঞ্জ কারাগারে অসুস্থ বন্দিদের ঢাকা মেডিকেলে মৃত্যু</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P9ooN1fFJAtnmzM19iD.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-27T00:05:58.570Z</news:publication_date>
+      <news:title>কড়াইল বস্তিতে গ্যাস লিকেজ থেকে অগ্নিকাণ্ড, দগ্ধ দম্পতি</news:title>
+    </news:news>
+  </url>
+  <url>
     <loc>https://arnews.info/news/-P9jfg3uEf1cQX6g5sP5.html</loc>
     <news:news>
       <news:publication>
@@ -20,28 +53,6 @@
       </news:publication>
       <news:publication_date>2026-12-26T00:06:42.509Z</news:publication_date>
       <news:title>শেখ হাসিনার দেশে ফেরা নিয়ে ধোঁয়াশা: রাজনৈতিক নাটকের অভিযোগ</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P9eWxh3FmbfhLjVaHPA.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-25T00:09:19.940Z</news:publication_date>
-      <news:title>মালয়েশিয়ায় হোটেলে অভিযান: ১৯ বাংলাদেশি আটক</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P9eWTWYis3bSZs9Qx25.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-25T00:07:12.227Z</news:publication_date>
-      <news:title>দেশের ১৮ জেলায় সহিংসতা: নিহত ৪, নিরাপত্তা জোরদারের নির্দেশ</news:title>
     </news:news>
   </url>
 </urlset>
