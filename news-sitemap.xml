@@ -1,6 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
   <url>
+    <loc>https://arnews.info/news/-P9tyZf2YppYzKGRPz-f.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-28T00:08:37.827Z</news:publication_date>
+      <news:title>যশোরে পুলিশের ওপর হামলা: এসআই বাবলা দাস নিহত</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P9tyHy8-S_ck4mH1NXf.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-28T00:07:25.321Z</news:publication_date>
+      <news:title>রূপপুর বিদ্যুৎকেন্দ্র: কারিগরি ত্রুটিতে পরীক্ষামূলক উৎপাদন শুরু নিয়ে অনিশ্চয়তা</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-P9txt0xKPJH4ZbCgwlW.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-28T00:05:39.069Z</news:publication_date>
+      <news:title>পদ্মা ও যমুনা সেতুতে নিরাপত্তা জোরদার, মোতায়েন সাঁজোয়া যান</news:title>
+    </news:news>
+  </url>
+  <url>
     <loc>https://arnews.info/news/-P9opg6bVCNn76cO5Ezu.html</loc>
     <news:news>
       <news:publication>
@@ -31,28 +64,6 @@
       </news:publication>
       <news:publication_date>2026-12-27T00:05:58.570Z</news:publication_date>
       <news:title>কড়াইল বস্তিতে গ্যাস লিকেজ থেকে অগ্নিকাণ্ড, দগ্ধ দম্পতি</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P9jfg3uEf1cQX6g5sP5.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-26T00:09:55.258Z</news:publication_date>
-      <news:title>শাহজালাল বিমানবন্দরে নিরাপত্তা জোরদার, মোতায়েন সোয়াট</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P9jex0Cyv3tpyBEqFEE.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-26T00:06:42.509Z</news:publication_date>
-      <news:title>শেখ হাসিনার দেশে ফেরা নিয়ে ধোঁয়াশা: রাজনৈতিক নাটকের অভিযোগ</news:title>
     </news:news>
   </url>
 </urlset>
