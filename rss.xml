@@ -4,8 +4,17 @@
 <link>https://arnews.info/feed.html</link>
 <description>AR News — যাচাইভিত্তিক বাংলা সংবাদ</description>
 <language>bn</language>
-<lastBuildDate>Tue, 29 Dec 2026 01:51:57 GMT</lastBuildDate>
+<lastBuildDate>Tue, 29 Dec 2026 13:36:34 GMT</lastBuildDate>
 <atom:link href="https://arnews.info/rss.xml" rel="self" type="application/rss+xml"/>
+<item>
+<title>অর্থনীতির গতি ফেরাতে সুদের হার কমানোর পরামর্শ</title>
+<link>https://arnews.info/news/-PA104afUvmO5pZClB1-.html</link>
+<guid isPermaLink="true">https://arnews.info/news/-PA104afUvmO5pZClB1-.html</guid>
+<pubDate>Tue, 29 Dec 2026 13:36:34 GMT</pubDate>
+<dc:creator>AR News</dc:creator>
+<category>বাংলাদেশ</category>
+<description>দেশের অর্থনীতির গতি ফেরাতে সুদের হার কমানোর ওপর গুরুত্ব দিয়েছেন প্রধানমন্ত্রীর অর্থ উপদেষ্টা। সুদের হার ও অর্থনীতির প্রভাব নিয়ে বিস্তারিত প্রতিবেদন।</description>
+</item>
 <item>
 <title>৫২তম বিশেষ বিসিএসে ৭০০ কর্মকর্তা নিয়োগের উদ্যোগ</title>
 <link>https://arnews.info/news/-P9zUo1UPqco9L52thGu.html</link>
@@ -356,14 +365,5 @@
 <dc:creator>AR News</dc:creator>
 <category>বাংলাদেশ</category>
 <description>দেশে হামের উপসর্গ নিয়ে মৃত্যুর সংখ্যা বাড়ছে। স্বাস্থ্য অধিদপ্তরের তথ্যমতে গত ২৪ ঘণ্টায় ৫ জনের মৃত্যু হয়েছে। বিস্তারিত পড়ুন প্রতিবেদনে।</description>
-</item>
-<item>
-<title>খোলাবাজারে ডলারের সর্বোচ্চ দাম ১২৬ টাকা ৫০ পয়সা নির্ধারণ</title>
-<link>https://arnews.info/news/-P8wbS06dj0e2QQOkPQY.html</link>
-<guid isPermaLink="true">https://arnews.info/news/-P8wbS06dj0e2QQOkPQY.html</guid>
-<pubDate>Wed, 16 Dec 2026 02:10:46 GMT</pubDate>
-<dc:creator>AR News</dc:creator>
-<category>বাংলাদেশ</category>
-<description>খোলাবাজারে ডলারের কেনাবেচার সর্বোচ্চ দর নির্ধারণ করে দিয়েছে বাংলাদেশ ব্যাংক। নতুন নিয়ম অনুযায়ী, মানি চেঞ্জাররা সর্বোচ্চ ১২৬ টাকা ৫০ পয়সায় ডলার বিক্রি করতে…</description>
 </item>
 </channel></rss>
