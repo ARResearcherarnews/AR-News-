@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
   <url>
+    <loc>https://arnews.info/news/-P9zUo1UPqco9L52thGu.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-29T01:51:57.599Z</news:publication_date>
+      <news:title>৫২তম বিশেষ বিসিএসে ৭০০ কর্মকর্তা নিয়োগের উদ্যোগ</news:title>
+    </news:news>
+  </url>
+  <url>
     <loc>https://arnews.info/news/-P9wqOM4QGfyhygP-G2J.html</loc>
     <news:news>
       <news:publication>
@@ -64,39 +75,6 @@
       </news:publication>
       <news:publication_date>2026-12-28T00:05:39.069Z</news:publication_date>
       <news:title>পদ্মা ও যমুনা সেতুতে নিরাপত্তা জোরদার, মোতায়েন সাঁজোয়া যান</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P9opg6bVCNn76cO5Ezu.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-27T00:11:42.951Z</news:publication_date>
-      <news:title>ইসলামী ব্যাংকের নতুন চেয়ারম্যান মো. খুরশীদ আলম</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P9oozXBqtPf4FKWgw2e.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-27T00:08:40.332Z</news:publication_date>
-      <news:title>কেরানীগঞ্জ কারাগারে অসুস্থ বন্দিদের ঢাকা মেডিকেলে মৃত্যু</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P9ooN1fFJAtnmzM19iD.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-27T00:05:58.570Z</news:publication_date>
-      <news:title>কড়াইল বস্তিতে গ্যাস লিকেজ থেকে অগ্নিকাণ্ড, দগ্ধ দম্পতি</news:title>
     </news:news>
   </url>
 </urlset>
