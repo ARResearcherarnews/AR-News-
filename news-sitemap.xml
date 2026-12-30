@@ -1,6 +1,50 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
   <url>
+    <loc>https://arnews.info/news/-PA60icIkiKiL_uQ8fxF.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-30T12:57:28.851Z</news:publication_date>
+      <news:title>কিউবায় বোমা হামলা ও ইরান যুদ্ধের বর্তমান পরিস্থিতি</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-PA6-jjgkJyxuupeLeOp.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-30T12:53:11.276Z</news:publication_date>
+      <news:title>শিক্ষার্থীদের উপবৃত্তি কার্যক্রম উদ্বোধন করলেন প্রধানমন্ত্রী</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-PA6-EmxNylYTZQg_8GZ.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-30T12:51:00.413Z</news:publication_date>
+      <news:title>রিজার্ভ চুরি মামলা: তদন্ত প্রতিবেদন দাখিলের তারিখ ১০১ বার পেছাল</news:title>
+    </news:news>
+  </url>
+  <url>
+    <loc>https://arnews.info/news/-PA5zMAGmovRCWmSYvZy.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-30T12:47:08.497Z</news:publication_date>
+      <news:title>শেখ হাসিনার ফেরার চেষ্টা ঘিরে উত্তাল দেশ, বিভিন্ন স্থানে সংঘর্ষ</news:title>
+    </news:news>
+  </url>
+  <url>
     <loc>https://arnews.info/news/-PA104afUvmO5pZClB1-.html</loc>
     <news:news>
       <news:publication>
@@ -20,39 +64,6 @@
       </news:publication>
       <news:publication_date>2026-12-29T01:51:57.599Z</news:publication_date>
       <news:title>৫২তম বিশেষ বিসিএসে ৭০০ কর্মকর্তা নিয়োগের উদ্যোগ</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P9wqOM4QGfyhygP-G2J.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-28T13:31:45.988Z</news:publication_date>
-      <news:title>বাংলাদেশে ফেরার চেষ্টা ব্যর্থ: সীমান্তে বাধার মুখে শেখ হাসিনা</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P9wOBA64XRpU9SbM27l.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-28T11:24:09.799Z</news:publication_date>
-      <news:title>এস আলম গ্রুপের ৬৬৩ ব্যাংক হিসাব অবমুক্তের নির্দেশ আদালতের</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-P9wNdW1j_BaeWpMVfIb.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-28T11:21:47.842Z</news:publication_date>
-      <news:title>ডলারের বিনিময় হার বাজারভিত্তিক করল বাংলাদেশ ব্যাংক</news:title>
     </news:news>
   </url>
 </urlset>
