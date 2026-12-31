@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
   <url>
+    <loc>https://arnews.info/news/-PAAuCHK_qTuoL8v8M1L.html</loc>
+    <news:news>
+      <news:publication>
+        <news:name>AR News</news:name>
+        <news:language>bn</news:language>
+      </news:publication>
+      <news:publication_date>2026-12-31T11:42:43.349Z</news:publication_date>
+      <news:title>ক্লড চ্যাটবটে তথ্য সংগ্রহের ফিচার পরীক্ষা নিয়ে যা জানাল অ্যানথ্রপিক</news:title>
+    </news:news>
+  </url>
+  <url>
     <loc>https://arnews.info/news/-PA9GfC8uQFxIikjl98v.html</loc>
     <news:news>
       <news:publication>
@@ -86,17 +97,6 @@
       </news:publication>
       <news:publication_date>2026-12-30T12:47:08.497Z</news:publication_date>
       <news:title>শেখ হাসিনার ফেরার চেষ্টা ঘিরে উত্তাল দেশ, বিভিন্ন স্থানে সংঘর্ষ</news:title>
-    </news:news>
-  </url>
-  <url>
-    <loc>https://arnews.info/news/-PA104afUvmO5pZClB1-.html</loc>
-    <news:news>
-      <news:publication>
-        <news:name>AR News</news:name>
-        <news:language>bn</news:language>
-      </news:publication>
-      <news:publication_date>2026-12-29T13:36:34.731Z</news:publication_date>
-      <news:title>অর্থনীতির গতি ফেরাতে সুদের হার কমানোর পরামর্শ</news:title>
     </news:news>
   </url>
 </urlset>
